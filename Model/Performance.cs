@@ -22,6 +22,7 @@ public class Meter
 
 public class Metrics
 {
+    public Meter Goals = new(), Plans = new(), Markets = new(), Social = new(), Projects = new(), Rights = new();
     public Meter Assign = new(), Navigate = new(), Plan = new(), Detect = new(), Tick = new();
 }
 public partial class World

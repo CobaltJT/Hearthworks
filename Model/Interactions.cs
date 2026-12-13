@@ -20,7 +20,7 @@ public partial class World
     public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
     public IEnumerable<Interaction> Actions(Actor a, Cell c)
     {
-        if (!Access(a, c)) yield break;
+        if (Shops.ContainsKey(c) || !Access(a, c)) yield break;
         if (Fields.TryGetValue(c, out var field) && FarmAction(field) != "Growing")
             yield return new(FarmAction(field), 0, () => true, () => Tend(a, c));
         string? id = At(c);
@@ -59,7 +59,7 @@ public partial class World
 
     public bool Begin(Actor a, Cell c, string name)
     {
-        if (a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || Current?.Station == c || (a == Player && Current != null)) return false;
+        if (a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || Current?.Station == c || (a == Player && Current != null)) return false;
         var op = Actions(a, c).FirstOrDefault(x => x.Name == name);
         if (op == null || !CanUse(a, c, op)) return false;
         Uses[a] = new(c, op);

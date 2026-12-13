@@ -18,6 +18,7 @@ public partial class Main
 
     void Manage(string name)
     {
+        choosingSite = false;
         tab = "Manage"; section = name; index = 0; paint = ""; corner = null; confirmNew = false;
     }
     void Locate(Cell c)
@@ -69,14 +70,17 @@ public partial class Main
     void Note(int y, string label) => TextAt(950, y, label, 14, Muted);
     void Almanac()
     {
-        TextAt(950, 35, "SETTLEMENT", 19, Gold);
+        bool society = societyPages.Contains(section);
+        var tabs = society ? societyPages : Sections;
+        Button(950, 9, 204, society ? "M   Settlement" : "H   Society", () => Manage(society ? "People" : "Goals"), true, 32);
         Button(1171, 9, 90, "Esc   ×", () => tab = "Craft", false, 32);
-        for (int i = 0; i < Sections.Length; i++)
+        for (int i = 0; i < tabs.Length; i++)
         {
-            string key = Sections[i];
+            string key = tabs[i];
             Button(950 + i % 3 * 105, 55 + i / 3 * 45, 100, key, () => Manage(key), section == key);
         }
         Box(950, 244, 311, 1, "507067");
+        if (society) { SocietyPage(); return; }
         switch (section)
         {
             case "Land":
@@ -266,6 +270,7 @@ public partial class Main
     }
     IEnumerable<(string Text, string Section, Cell? Site)> Alerts()
     {
+        if (world.Petitions.Any(p => !p.Approved)) yield return ("Review proposals", "Projects", null);
         if (world.Food < (world.Residents.Count + 1) * world.Data.FoodPerResident) yield return ("Stock more food", "Goods", null);
         if (world.Beds.Count <= world.Residents.Count) yield return ("Add housing", "Rooms", null);
         foreach (var (c, b) in world.Chests) if (b.Free == 0) yield return ("Full chest", "Works", c);

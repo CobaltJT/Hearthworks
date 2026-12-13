@@ -618,5 +618,65 @@
     "DaySeconds": 180,
     "Practice": 0.15,
     "AttributeMax": 5
+  },
+  "Society": {
+    "Interval": 4,
+    "Commitment": 6,
+    "Retry": 12,
+    "SocialInterval": 32,
+    "ProjectInterval": 60,
+    "CareerInterval": 90,
+    "Treasury": 500,
+    "Founder": 80,
+    "Careers": {
+      "Laborer": {
+        "Role": "Gather",
+        "Site": null,
+        "Tool": "axe",
+        "Interest": 1
+      },
+      "Farmer": {
+        "Role": "Farm",
+        "Site": null,
+        "Tool": "pack",
+        "Interest": 1
+      },
+      "Carpenter": {
+        "Role": "Craft",
+        "Site": "bench",
+        "Tool": "hammer",
+        "Interest": 2
+      },
+      "Woodworker": {
+        "Role": "Craft",
+        "Site": "saw",
+        "Tool": "axe",
+        "Interest": 1
+      },
+      "Cook": {
+        "Role": "Craft",
+        "Site": "stove",
+        "Tool": "shirt",
+        "Interest": 1
+      },
+      "Mason": {
+        "Role": "Craft",
+        "Site": "mason",
+        "Tool": "pick",
+        "Interest": 1
+      },
+      "Builder": {
+        "Role": "Build",
+        "Site": null,
+        "Tool": "hammer",
+        "Interest": 1
+      },
+      "Hauler": {
+        "Role": "Haul",
+        "Site": null,
+        "Tool": "pack",
+        "Interest": 1
+      }
+    }
   }
 }

@@ -24,6 +24,7 @@ public partial class World
         w.Fatigue = Math.Min(100, w.Fatigue + dt * .45f / (1 + .08f * (w.Stats.Endurance - 1)));
         AdjustComfort(w, dt);
         w.CheckNeeds -= dt;
+        if (w.Intent != null) return true;
         if (Uses.ContainsKey(w)) return true;
         if (w.Personal is Cell goal)
         {
@@ -49,6 +50,14 @@ public partial class World
             Route(here, c) != null;
         if (w.Hunger >= (urgent ? 80 : 45))
         {
+            foreach (var food in Foods)
+                if (w.Effects[food] > 0 && UseEffects(w, food))
+                {
+                    Choose(w, "Eat", "Personal food reserve"); return true;
+                }
+        }
+        if (w.Hunger >= (urgent ? 80 : 45))
+        {
             foreach (var c in Chests.Keys.OrderBy(c => Vector2.DistanceSquared(c.Center, w.Position)))
             {
                 var food = Foods.FirstOrDefault(f => Allowed(w, c, f));
@@ -60,6 +69,13 @@ public partial class World
         {
             w.Personal = bed; w.Activity = "Sleep";
         }
+        if (!urgent && w.Personal == null && Independent)
+        {
+            if (w.Stats.Clothing < 35 && UseEffects(w, "shirt") || w.Stats.Household < 35 && UseEffects(w, "soap"))
+            {
+                Choose(w, "Household supplies", "Use personal goods"); return true;
+            }
+        }
         if (!urgent && w.Personal == null)
         {
             foreach (var id in new[] { "shirt", "soap" })
@@ -69,10 +85,23 @@ public partial class World
                     if (Allowed(w, c, id) && Available(c)) { w.Personal = c; w.Activity = "Use " + id; break; }
                 if (w.Personal != null) break;
             }
-            if (w.Personal == null && Elapsed - w.Stats.LastRest > 60)
+            if (Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
                 foreach (var room in Rooms.Where(r => r.Roles.Contains("Common room") || r.Roles.Contains("Dining room")))
                     foreach (var (site, id) in room.Contents)
                         if (id == "chair" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
+        }
+        if (urgent && w.Personal == null && Independent && w.Hunger >= 80 && Elapsed >= w.Mind.FailedUntil && Shops.Count > 0)
+        {
+            var options = new System.Collections.Generic.List<Option>();
+            Opportunities(w, options);
+            var meal = options.Where(option => option.Outcome == "Eat").MaxBy(option => option.Score);
+            if (meal != null)
+            {
+                if (w.Step != Step.Idle) Release(w);
+                StartIntent(w, meal);
+                Choose(w, "Eat", "Urgent market purchase");
+                return true;
+            }
         }
         if (w.Personal == null)
         {
@@ -82,6 +111,7 @@ public partial class World
         }
         if (w.Step != Step.Idle) Release(w);
         w.Reason = urgent ? "Urgent need" : "Rest between jobs";
+        Choose(w, w.Activity, w.Reason);
         return true;
     }
 }

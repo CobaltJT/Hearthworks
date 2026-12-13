@@ -70,6 +70,7 @@ public partial class World
     public int Produced;
     void Release(Worker w)
     {
+        w.Due = 0;
         Locked.Remove(w.Target);
         Locked.Remove(w.Store);
         w.Job = null;
@@ -81,6 +82,7 @@ public partial class World
 
     void Fail(Worker w, string reason)
     {
+        if (w.Intent != null) { EndIntent(w, reason); return; }
         if (w.Step != Step.Idle) Release(w);
         else { w.Personal = null; w.Waypoint = null; w.CheckNeeds = 1; }
         w.Failure = reason; w.Retry = .5f;
@@ -92,7 +94,7 @@ public partial class World
         using var sample = Metrics.Assign.Measure();
         bool cargo = w.Bag.Items.Count > 0;
         var candidates = cargo ? w.Bag.Items.SelectMany(p => ToStorage(here, p.Key, p.Value, Step.Deliver)) : Jobs();
-        float Score(Job j) => w.Priority(j.Role) * 50 + (j.Role == w.Stats.Favorite ? 9 : 0) + Speed(w, j.Role) * 10 + j.Bonus -
+        float Score(Job j) => w.Priority(j.Role) * 50 + (j.Role == w.Stats.Favorite ? 9 : 0) + Speed(w, j.Role) * 10 + ProfessionalFit(w, j) + j.Bonus -
             Vector2.Distance(w.Position, j.From.Center) - Vector2.Distance(j.From.Center, j.To.Center);
         w.Reason = "Idle"; w.Failure = ""; w.Score = 0;
         foreach (var j in candidates.Where(j => !Locked.Contains(j.To) && (cargo || (!Locked.Contains(j.From) && w.Priority(j.Role) > 0))).OrderByDescending(Score))
@@ -108,6 +110,7 @@ public partial class World
             if (j.Kind == Step.Gather && Data.Resources[At(j.From)!].Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
             w.Score = Score(j);
             w.Delay = j.Kind is Step.Farm or Step.Build or Step.Gather ? .5f : 0;
+            ReservePay(w, j);
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
             w.Store = j.To;
@@ -115,6 +118,7 @@ public partial class World
             Locked.Add(w.Target);
             w.Step = j.Kind;
             w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priority(j.Role);
+            Choose(w, w.Due > 0 ? "Earn wages" : "Practice " + j.Role, w.Reason);
             w.Failure = "";
             if (j.Recipe != null && j.Kind == Step.Craft) w.Action = new(j.Recipe, j.From, Stations[j.From]);
             return;
@@ -126,13 +130,23 @@ public partial class World
     {
         Elapsed += dt;
         PopulationSeconds += dt * Residents.Count;
+        int ordinal = 0;
         foreach (var w in Residents)
         {
+            Initialize(w, ordinal++);
+            if (w.Intent != null && (!Independent || w.Urgent && w.Intent.Choice.Outcome != "Eat" || w.Intent.Choice.Partner != null && !Policy.Facilities)) EndIntent(w, "Interrupted");
+            if (w.Intent != null)
+            {
+                PersonalTime(w, dt);
+                if (w.Intent != null) RunIntent(w, dt);
+                continue;
+            }
             if (PersonalTime(w, dt)) continue;
             if (w.Step == Step.Idle)
             {
                 if ((w.Retry -= dt) <= 0)
                 {
+                    if (Decide(w)) continue;
                     Assign(w);
                     if (w.Step == Step.Idle) Seek(w, false);
                     w.Retry = .45f;
@@ -152,7 +166,7 @@ public partial class World
             }
             switch (w.Step)
             {
-                case Step.Farm: if (Tend(w, j.From)) Release(w); else Fail(w, "Farm changed"); break;
+                case Step.Farm: if (Tend(w, j.From)) { Pay(w); Release(w); } else Fail(w, "Farm changed"); break;
                 case Step.Gather:
                     if (Gather(w, j.From)) w.Step = Step.Deliver;
                     else Fail(w, "Harvest failed");
@@ -166,12 +180,13 @@ public partial class World
                 case Step.Deliver:
                     Inventory destination = Chests.TryGetValue(j.To, out var chest) ? chest :
                         Fields.TryGetValue(j.To, out var plot) ? plot.Supply : Plans.TryGetValue(j.To, out var plan) ? plan.Materials : Stations[j.To].Input;
-                    if (w.Bag.Transfer(destination, j.Item, j.Count)) { Train(w, Role.Haul); Release(w); }
+                    if (w.Bag.Transfer(destination, j.Item, j.Count)) { Train(w, Role.Haul); Pay(w); Release(w); }
                     else Fail(w, "Delivery blocked");
                     break;
                 case Step.Craft:
                     if (!w.Action!.Valid(this, w)) { Fail(w, "Missing input"); break; }
                     if (!w.Action.Advance(this, w, dt * w.Efficiency * Rate(j.From))) break;
+                    Pay(w);
                     Produced += j.Recipe!.Output.Values.Sum();
                     if (Orders.TryGetValue(j.From, out var order) && order.Recipe == j.Recipe && !order.Maintain)
                     {
@@ -181,8 +196,9 @@ public partial class World
                     Release(w);
                     break;
                 case Step.Build:
+                    Locked.Remove(j.From);
+                    if (Complete(w, j.From)) Pay(w); else w.Failure = "Occupied construction site";
                     Release(w);
-                    if (!Complete(w, j.From)) w.Failure = "Occupied construction site";
                     break;
             }
         }

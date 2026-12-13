@@ -52,7 +52,7 @@ public partial class World
                 w.Bed = vacant.First();
                 vacant.Remove(w.Bed.Value);
             }
-        if (Food < (Residents.Count + 1) * Data.FoodPerResident) arrival = 0;
+        if (!Policy.Recruit || Food < (Residents.Count + 1) * Data.FoodPerResident) arrival = 0;
         else if (vacant.Count > 0 && (arrival += dt) >= Data.ArrivalSeconds)
         {
             var bed = vacant.FirstOrDefault(b => b.Neighbors().Any(Open), vacant.First());

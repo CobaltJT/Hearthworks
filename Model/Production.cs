@@ -20,7 +20,7 @@ public partial class World
     public int Stock(string id) => Chests.Where(pair => Shared(pair.Key)).Sum(pair => pair.Value[id]);
     public bool Configure(Cell site, Recipe recipe, int amount, bool maintain, bool auto = false, bool demand = false)
     {
-        if (!Access(Player, site) || !Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
+        if (!May(Player, site, Permit.Modify) || !Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
         if (amount == 0) Orders.Remove(site);
         else Orders[site] = new(recipe, amount, maintain || demand, auto) { ByDemand = demand };
         return true;

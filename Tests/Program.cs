@@ -451,3 +451,4 @@ workshop = World.Load(data, workshop.Save());
 Sim(workshop, 24);
 Check(workshop.Stock("plank") == 6 && workshop.Stock("wood") == 1 && workshop.Orders.Count == 1, "unique demand order after load");
 Console.WriteLine("PASS assigned operator, skill effect and demand order continuity");
+SocietyChecks.Run(data);

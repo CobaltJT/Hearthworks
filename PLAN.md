@@ -30,3 +30,16 @@ Baseline 24030e6 passed 15 simulation groups and both headless input checks. Cur
 16. Gate shared logistics and personal consumption by ownership and reserves. Scale existing orders by population.
 17. Equip actual items, gate special deposits and add exploration rewards.
 18. Add linked management pages, diagnostics and measured simulation workloads before optimizing. Save v2 adds optional records, migrates v1 as a fixed map and reconstructs derived state.
+
+## Stage 4 — autonomous society
+
+The baseline passed 22 simulation groups and three scene checks. The matching 100-resident benchmark averaged 0.050 ms per tick. The existing worker bag is entirely treated as recoverable cargo. Access and ownership are conflated, all jobs carry the same implicit obligations and transient routes are dropped on load.
+
+19. Keep the existing task executor and urgent need checks. Rank feasible outcomes at intervals and decompose the selected outcome into a short, cancellable plan. No general search framework.
+20. Match bounded workplace offers to skill, interests, pay and reachable sites. Keep explicit priorities authoritative.
+21. Separate personal effects from cargo. Use stable IDs for households and explicit rights, and keep occupancy independent.
+22. Use integer accounts and a bounded journal. Transfer physical goods at an existing counter only after checking both sides.
+23. Record social outcomes at actual meetings. Bound history and partner search.
+24. Use normal orders and blueprints for reviewed projects and bound generation per person.
+25. Put policy switches on the same scheduling path. Mixed is the default.
+26. Persist durable commitments in version 3 and release transient claims. Exercise long-running failure and recovery cases, add instrumentation and compare the same benchmark.

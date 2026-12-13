@@ -8,6 +8,8 @@ public record Gear(string Slot, float Bonus);
 public record Rules(float DaySeconds, float Practice, int AttributeMax);
 public class Profile
 {
+    public Mind Mind = new();
+    public Dictionary<Guid, Bond> Bonds = new();
     public int Strength = 1, Dexterity = 1, Endurance = 1;
     public float[] Skills = new float[5];
     public Role? Favorite;

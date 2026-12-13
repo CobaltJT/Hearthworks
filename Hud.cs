@@ -49,7 +49,7 @@ public partial class Main
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
         Box(300, 18, 420, 40, "16292aec");
-        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M   Settlement    L   Land    N   World", 15, Gold);
+        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M Town   H Society   L Land   N World", 15, Gold);
         if (Alerts().FirstOrDefault().Text is string alert)
         { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, "M / Alerts    " + alert, 14); }
         if (tab == "Manage") { Almanac(); return; }

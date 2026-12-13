@@ -32,7 +32,7 @@ public partial class World
 
     public bool Transfer(Cell c, string id, bool deposit, int n)
     {
-        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
+        if (Shops.ContainsKey(c) || !Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
         return deposit ? RoomFor(c, id) >= n && Player.Bag.Transfer(chest, id, n) : chest.Transfer(Player.Bag, id, n);
     }
 

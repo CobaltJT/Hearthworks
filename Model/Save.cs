@@ -33,9 +33,14 @@ public partial class World
         Fields.Select(p => new BedOfSoil(p.Key, p.Value, Pack.Capture(p.Value.Supply))).ToArray(),
         Unclaimed.ToArray(), Owners.ToArray(), Reserve, Consumed, Restricted, TravelLimit);
 
+    record Society(Government Policy, Books Money, List<Grant> Grants, List<Proposal> Projects,
+        Opening[] Posts, KeyValuePair<Cell, Stall>[] Markets, Dictionary<Guid, Pack> Effects);
+    Society SocietyState() => new(Policy, Money, Grants, Petitions, Openings.Values.ToArray(), Shops.ToArray(),
+        Residents.ToDictionary(w => w.Id, w => Pack.Capture(w.Effects)));
+
     record Snapshot(int Version, Structure[] Objects, Cell[] Floors, Cell[] Closed, Cell[] Gathering,
         Person Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
-        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null);
+        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null);
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
 
     public string Save()
@@ -52,15 +57,15 @@ public partial class World
         var orders = Orders.Select(p => new Pending(p.Key, p.Value.Recipe.Product, p.Value.Target,
             p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
         var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
-        return JsonSerializer.Serialize(new Snapshot(2, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
-            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState()), Options);
+        return JsonSerializer.Serialize(new Snapshot(3, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
+            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState()), Options);
     }
 
     // Only durable state survives. Carried goods are returned by the normal recovery job.
     public static World Load(Catalog catalog, string json)
     {
         var save = JsonSerializer.Deserialize<Snapshot>(json, Options);
-        if (save?.Version is not (1 or 2)) throw new InvalidDataException("Unsupported save version");
+        if (save?.Version is not (1 or 2 or 3)) throw new InvalidDataException("Unsupported save version");
         var w = new World(catalog)
         {
             Floors = new(save.Floors),
@@ -100,6 +105,16 @@ public partial class World
                 bed.Plot.Supply = bed.Supply.Restore();
                 w.Fields[bed.Site] = bed.Plot;
             }
+        }
+        if (save.Version == 3)
+        {
+            var state = save.Society ?? throw new InvalidDataException("Missing society");
+            w.Policy = state.Policy; w.Money = state.Money; w.Grants = state.Grants; w.Petitions = state.Projects;
+            w.Shops = new(state.Markets); w.Openings = state.Posts.ToDictionary(p => p.Site);
+            foreach (var worker in w.Residents) worker.Effects = state.Effects[worker.Id].Restore();
+            if (w.Money.Accounts.Values.Sum(a => (long)a.Balance) != w.Money.Issued ||
+                w.Money.Accounts.Values.Any(a => a.Balance < 0) || w.AvailableFunds < 0)
+                throw new InvalidDataException("Inconsistent currency ledger");
         }
         w.Changed();
         w.arrival = save.Arrival;

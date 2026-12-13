@@ -119,6 +119,7 @@ public partial class Main : Node2D
             if (!(plan.Ready ? world.Complete(world.Player, c) : world.Supply(c))) Say("Check materials, worker and clearance");
             return;
         }
+        if (world.Shops.ContainsKey(c)) { Manage("Market"); index = Array.IndexOf(world.Chests.Keys.ToArray(), c); return; }
         if (world.Unclaimed.Contains(c)) { world.AssignOwner(c, null); Say("Cache claimed for settlement"); }
         if (!world.Access(world.Player, c)) { Say("Private · M / Works to reassign"); return; }
         if (world.Fields.ContainsKey(c)) { if (!world.Begin(world.Player, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
@@ -156,6 +157,7 @@ public partial class Main : Node2D
         {
             switch (k.Keycode)
             {
+                case Key.H: Manage("Goals"); break;
                 case Key.M: Manage("People"); break;
                 case Key.L: Manage("Land"); break;
                 case Key.N: Manage("World"); break;
@@ -197,6 +199,7 @@ public partial class Main : Node2D
             if (!(world.Plans.ContainsKey(cell) ? world.Unplan(cell) : world.Remove(cell))) Say("Move closer, empty chest or wait for worker");
         }
         if (click.ButtonIndex != MouseButton.Left) return;
+        if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section == "Land" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
         else if (!(planning ? world.Plan(cell, selected) : world.Place(cell, selected))) Say("Check distance, stock and free space");

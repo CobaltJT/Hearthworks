@@ -37,3 +37,27 @@ Before filtering unavailable endpoints, the same console workload produced the f
 At 100 workers, assignment took 387 ms while navigation took about 1.6 ms. Idle residents repeatedly generated and ranked harvest trips to locked or full chests. The fix skips the scan when no shared, unlocked chest can receive a harvest and excludes locked candidates before sorting. The stock planner now accounts for a large fraction of the smaller assignment cost.
 
 This is a contention benchmark. Only a few workers can own endpoints simultaneously. The short window does not exercise a whole day, dense housing, sustained long routes or 100 simultaneous productive jobs. Relative timings are also sensitive to cloud scheduling. Use the long-running functional tests to check agriculture and household behavior.
+
+## Stage 4 comparison
+
+Use the same console command as above. The runner now exercises an unreported eight-worker case before each workload, then uses the original 30-tick warmup and 300-tick measurement window. The second workload converts one of the shared chests into a treasury-backed bread stall, opens three paid jobs, transfers two crowns each to the first 40 residents and makes funded workers hungry. It advances social and project review deadlines into the measured interval. The intention is to measure the cost of checking opportunities, including failed checks. These workers have no bedrooms, so the project timer does not measure a large building campaign.
+
+| Residents | Before Stage 4 mean ms | Mixed, original mean ms | Original p95 ms | Society mean ms | Society p95 ms | Society allocation MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.013 | 0.014 | 0.039 | 0.010 | 0.033 | 2.3 |
+| 25 | 0.019 | 0.025 | 0.104 | 0.018 | 0.070 | 4.0 |
+| 50 | 0.023 | 0.027 | 0.196 | 0.027 | 0.152 | 6.7 |
+| 100 | 0.050 | 0.048 | 0.491 | 0.053 | 0.352 | 11.5 |
+
+The first column of timings was rerun on commit 485e00a before development. These are individual runs. The largest observed mean regression on the original workload was 0.006 ms at 25 residents. The 100-worker original case rose from 10.3 to 10.5 MiB allocated. Small apparent speedups are within likely timing noise. The market scenario also reduces shared delivery opportunities, so it cannot isolate the cost of autonomy.
+
+Cumulative elapsed milliseconds during the society workload follow. Goal evaluation includes nested assignment, social scoring, project checks and plan generation. The economy includes both offer queries and trades. Permission timing measures calls to May. These are overlapping counters.
+
+| Residents | Goals | Plan generation | Economy | Social choice | Project checks | Permissions |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.228 | 0.011 | 0.103 | 0.002 | 0.002 | 0.006 |
+| 25 | 0.489 | 0.008 | 0.200 | 0.005 | 0.003 | 0.021 |
+| 50 | 1.004 | 0.028 | 0.359 | 0.009 | 0.003 | 0.022 |
+| 100 | 1.769 | 0.023 | 0.413 | 0.019 | 0.010 | 0.040 |
+
+At 100 residents the existing job search still dominated at 12.05 ms total, including 8.17 ms of production planning. The measurements do not justify replacing the scheduler. The console tests separately run seven 1,200-second scenarios with a midpoint reload, tracking money, stock, reservations, bounded logs, occupation changes and recovery from shortages.

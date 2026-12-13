@@ -37,6 +37,7 @@ public partial class World
     public World(Catalog data)
     {
         Data = data;
+        Issue(TownId, data.Society.Treasury); Issue(Guid.Empty, data.Society.Founder);
         for (int x = 2; x < Width - 1; x += 3)
             for (int y = 2; y < Height - 1; y += 3)
                 if (Math.Abs(x - 22) >= 5 || Math.Abs(y - 17) > 4)

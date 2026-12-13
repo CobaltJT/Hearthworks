@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Hearth;
 
 public record Item(string Name, string? Layer = null, bool Walkable = false);
-public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, float SleepSeconds = 5, int FoodPerResident = 2)
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
 }
@@ -82,6 +82,7 @@ public partial class World
     bool Install(Cell c, string id, Inventory bag)
     {
         if (!bag.Remove(id, 1)) return false;
+        Grants.RemoveAll(g => g.Site == c);
         if (Data.Items[id].Layer == "floor") Floors.Add(c);
         else Objects.Add(c, id);
         if (id == "chest") { Chests.Add(c, new(100)); Policies[c] = new(); }
@@ -91,13 +92,14 @@ public partial class World
     }
     public bool Remove(Cell c)
     {
-        if (!Access(Player, c) || Current?.Station == c) return false;
+        if (Shops.ContainsKey(c) || !May(Player, c, Permit.Modify) || Current?.Station == c) return false;
         if (Stations.TryGetValue(c, out var station) && !station.Empty) return false;
         if (!Player.Near(c) || Locked.Contains(c) || Natural(c) ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
         var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
         if (id == null || !Player.Bag.Add(id, 1)) return false;
         if (!Objects.Remove(c)) Floors.Remove(c);
+        CloseOffice(c); Grants.RemoveAll(g => g.Site == c);
         Owners.Remove(c); Unclaimed.Remove(c);
         Chests.Remove(c);
         Policies.Remove(c); Stations.Remove(c);

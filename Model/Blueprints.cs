@@ -25,7 +25,9 @@ public partial class World
     public bool Unplan(Cell c)
     {
         if (!Player.Near(c) || Locked.Contains(c) || !Plans.TryGetValue(c, out var p)) return false;
-        return (!p.Ready || p.Materials.Transfer(Player.Bag, p.Item, 1)) && Plans.Remove(c);
+        if (p.Ready && !p.Materials.Transfer(Player.Bag, p.Item, 1)) return false;
+        ResolveProject(c, null);
+        return Plans.Remove(c);
     }
     public bool Complete(Actor a, Cell c)
     {
@@ -33,7 +35,9 @@ public partial class World
         if (!FreeSite(c, p.Item)) return false;
         Train(a, Role.Build);
         Plans.Remove(c);
-        return Install(c, p.Item, p.Materials);
+        if (!Install(c, p.Item, p.Materials)) return false;
+        ResolveProject(c, a);
+        return true;
     }
     IEnumerable<Job> BuildingJobs()
     {
