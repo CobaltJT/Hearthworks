@@ -1,87 +1,75 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Hearth;
 
-public class Order(Recipe recipe, int target, bool maintain)
+public class Order(Recipe recipe, int target, bool maintain, bool auto = false)
 {
     public Recipe Recipe => recipe;
     public int Target { get; } = target;
     public bool Maintain => maintain;
+    public bool Auto => auto;
     public int Remaining = target;
+    public string Status = "Queued";
 }
-
 public partial class World
 {
     public Dictionary<Cell, Order> Orders = new();
     public int Stock(string id) => Chests.Values.Sum(b => b[id]);
-    public bool Configure(Cell site, Recipe recipe, int amount, bool maintain)
+    public bool Configure(Cell site, Recipe recipe, int amount, bool maintain, bool auto = false)
     {
-        if (!Player.Near(site) || Locked.Contains(site) || recipe.Station == null ||
-           At(site) != recipe.Station || amount < 0) return false;
+        if (!Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
         if (amount == 0) Orders.Remove(site);
-        else Orders[site] = new(recipe, amount, maintain);
+        else Orders[site] = new(recipe, amount, maintain, auto);
         return true;
     }
-
     partial void UpdateOrders()
     {
         foreach (var c in Orders.Keys.ToArray())
             if (At(c) != Orders[c].Recipe.Station) Orders.Remove(c);
     }
+    int Incoming(string id) => Stations.Values.Sum(s => s.Output[id]) + Residents.Sum(w => w.Bag[id] +
+        (w.Step == Step.Craft ? w.Job!.Recipe!.Output.GetValueOrDefault(id) : 0));
+    public int Demand(Order o) => o.Maintain ? Math.Max(0, o.Target - Stock(o.Recipe.Product) - Incoming(o.Recipe.Product)) : o.Remaining;
 
-    public int Demand(Order order)
+    // A planning pass offers at most one batch per site. It never mutates inventory.
+    public Dictionary<Cell, Recipe> Schedule()
     {
-        if (!order.Maintain) return order.Remaining;
-        string id = order.Recipe.Product;
-        int incoming = Residents.Sum(w => w.Step is Step.Collect or Step.Craft
-            ? Orders[w.Target].Recipe.Output.GetValueOrDefault(id) : w.Bag[id]);
-        return System.Math.Max(0, order.Target - Stock(id) - incoming);
-    }
-
-    partial void FindProduction(Worker w)
-    {
-        foreach (var (site, order) in Orders)
+        var plan = new Dictionary<Cell, Recipe>();
+        var upstream = new HashSet<string>();
+        foreach (var (site, o) in Orders.OrderBy(pair => pair.Value.Maintain))
         {
-            if (Current?.Station == site || Locked.Contains(site) || Demand(order) == 0) continue;
-            var recipe = order.Recipe;
-            foreach (var (store, bag) in Chests)
+            if (Demand(o) == 0) { o.Status = Stock(o.Recipe.Product) >= o.Target ? "Satisfied" : "In transit"; continue; }
+            o.Status = Resolve(site, o.Recipe, o.Auto, new());
+        }
+        return plan;
+
+        string Resolve(Cell site, Recipe r, bool auto, HashSet<string> path)
+        {
+            if (!path.Add(r.Product)) return "Cycle " + r.Product;
+            if (Locked.Contains(site) || Current?.Station == site) return "In use";
+            if (plan.ContainsKey(site)) return "Station queued";
+            var s = Stations[site];
+            if (s.Output.Free < r.Output.Values.Sum() || r.Output.Any(x => Chests.Keys.Sum(c => Math.Max(0, RoomFor(c, x.Key))) < x.Value))
+                return "Storage full / filtered";
+            foreach (var (id, n) in r.Input)
             {
-                if (!bag.Has(recipe.Input)) continue;
-                if (Claim(w, store, site, recipe.Output.Values.Sum(), Step.Collect)) return;
+                int missing = n - s.Input[id] - Stock(id);
+                if (missing <= 0) continue;
+                if (!auto) return "Missing " + id;
+                if (path.Contains(id)) return "Cycle " + id;
+                if (Incoming(id) > 0 || upstream.Contains(id)) return "Awaiting " + id;
+                var source = Stations.Keys.Where(c => Data.Recipes.Any(x => x.Station == At(c) && x.Product == id))
+                    .OrderBy(c => !Residents.Any(w => Route(Cell.At(w.Position), c) != null)).ThenBy(c => Locked.Contains(c)).ThenBy(c => c == site ? 1 : 0).Cast<Cell?>().FirstOrDefault();
+                if (source is not Cell other) return "Need " + id + " / source";
+                var next = Data.Recipes.First(x => x.Station == At(other) && x.Product == id);
+                upstream.Add(id);
+                return id + " > " + Resolve(other, next, true, path);
             }
+            plan[site] = r;
+            upstream.Add(r.Product);
+            return s.Input.Has(r.Input) ? "Needs operator / path" : "Needs haul / path";
         }
-    }
-
-    partial void Produce(Worker w, float dt)
-    {
-        var order = Orders[w.Target];
-        var recipe = order.Recipe;
-        var bag = Chests[w.Store];
-        if (w.Step == Step.Collect)
-        {
-            if (!bag.Has(recipe.Input)) { Release(w); return; }
-            foreach (var (id, n) in recipe.Input) bag.Transfer(w.Bag, id, n);
-            w.Action = new(recipe, w.Target);
-            w.Step = Step.Craft;
-            return;
-        }
-        if (!w.Action!.Valid(this, w)) { Release(w); return; }
-        if (!w.Action.Advance(this, w, dt)) return;
-        if (!order.Maintain)
-        {
-            order.Remaining = System.Math.Max(0, order.Remaining - recipe.Output[recipe.Product]);
-            if (order.Remaining == 0) Orders.Remove(w.Target);
-        }
-        w.Step = Step.Deliver;
-    }
-
-    public bool Transfer(Cell c, string id, bool deposit, int n)
-    {
-        if (!Player.Near(c) || !Chests.TryGetValue(c, out var chest)) return false;
-        if (deposit) return Player.Bag.Transfer(chest, id, n);
-        var collector = Residents.FirstOrDefault(w => w.Step == Step.Collect && w.Store == c);
-        int reserved = collector == null ? 0 : Orders[collector.Target].Recipe.Input.GetValueOrDefault(id);
-        return chest[id] - reserved >= n && chest.Transfer(Player.Bag, id, n);
     }
 }

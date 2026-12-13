@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Hearth;
 using System;
@@ -5,22 +6,25 @@ using System.Linq;
 
 public partial class Main
 {
-    Recipe[] Products => world.Data.Recipes.Where(r => r.Station == "bench").ToArray();
+    Recipe[] Products => world.Data.Recipes.Where(r => r.Station == world.At(context)).ToArray();
     const string Gold = "efbb71", Muted = "a5c1b6";
     string Prompt()
     {
         if (notice > 0) return message;
+        if (world.Uses.TryGetValue(world.Player, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
         if (world.Current != null) return $"Crafting   {world.Current.Remaining:0.0}s   ·   {batches} queued";
-        if (tab == "Build") return $"Place {NameOf(selected)}   ·   Right click to recover   ·   Esc to exit";
+        if (tab == "Build") return $"{(planning ? "Plan" : "Place")} {NameOf(selected)}   ·   Right click to recover   ·   Esc to exit";
         if (Mouse.X >= 928) return "C  Craft      B  Build      T  Town      R  Rooms";
+        if (world.Plans.TryGetValue(Target, out var plan)) return $"Plan {NameOf(plan.Item)} · click to " + (plan.Ready ? "finish" : "supply");
         var id = world.At(Target);
+        if (world.IsStation(id)) return "Click for orders   ·   C to craft nearby";
         if (id != null && !world.Player.Near(Target)) return "Walk closer with WASD";
         return id switch
         {
-            "tree" or "rock" => "Click to gather   ·   G to mark for a worker",
-            "bench" => "Click for orders   ·   C to craft nearby",
+            "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
+            "chair" or "door" or "bed" => "Click to " + world.Actions(world.Player, Target).First().Name,
             "chest" => "Click to open storage",
-            _ => "WASD  Walk     Click  Interact     G  Mark harvest     R  Rooms"
+            _ => "WASD walk   I actions   G harvest   R rooms   P plans"
         };
     }
 
@@ -32,6 +36,8 @@ public partial class Main
         TextAt(35, 65, $"{world.Residents.Count} settlers    /    {world.Beds.Count} beds    /    {world.Rooms.Count} rooms", 14);
         Box(18, 738, 570, 44, "16292aec");
         TextAt(34, 766, Prompt());
+        Box(610, 738, 300, 44, "16292aec");
+        TextAt(624, 765, (paused ? "Paused" : speed + "×") + "  Space / F    F5 save    F9 load", 14, Gold);
         if (debug)
         {
             Box(18, 85, 259, 32, "16292aec");
@@ -42,7 +48,8 @@ public partial class Main
         TextAt(950, 37, "TRAVEL PACK", 17, Gold);
         TextAt(1170, 37, $"{Bag.Capacity - Bag.Free} / {Bag.Capacity}", 15, Muted);
         int i = 0;
-        foreach (var (id, item) in world.Data.Items)
+        Button(1080, 10, 75, "More", () => packPage = (packPage + 1) % ((world.Data.Items.Count + 9) / 10), false, 31);
+        foreach (var (id, item) in world.Data.Items.Skip(packPage * 10).Take(10))
         {
             int x = 950 + i % 2 * 161, y = 69 + i / 2 * 26;
             TextAt(x, y, item.Name, 15, Bag[id] > 0 ? "fff3d3" : Muted);
@@ -50,21 +57,22 @@ public partial class Main
             i++;
         }
         Button(950, 201, 99, "C   Craft", () => tab = "Craft", tab == "Craft");
-        Button(1056, 201, 99, "B   Build", () => tab = "Build", tab == "Build");
+        Button(1056, 201, 99, "B   Build", () => { tab = "Build"; planning = false; }, tab == "Build");
         Button(1162, 201, 99, "T   Town", () => tab = "Town", tab == "Town");
         TextAt(950, 277, tab.ToUpperInvariant(), 17, Gold);
         switch (tab)
         {
             case "Craft":
-                TextAt(1034, 277, Bench == null ? "Hand only" : "Bench in reach", 14, Muted);
+                int recipePages = (world.Data.Recipes.Length + 5) / 6;
+                Button(1110, 247, 151, $"Recipes {craftPage + 1}/{recipePages}  >", () => craftPage = (craftPage + 1) % recipePages);
                 int y = 294;
-                foreach (var r in world.Data.Recipes)
+                foreach (var r in world.Data.Recipes.Skip(craftPage * 6).Take(6))
                 {
-                    bool ok = r.CanMake(Bag) && (r.Station == null || Bench != null);
-                    Button(950, y, 311, $"{r.Output[r.Product]}  {NameOf(r.Product)}", () => QueueCraft(r), ok, 38);
-                    TextAt(1090, y + 24, string.Join(", ", r.Input.Select(p => $"{p.Value} {p.Key}")) +
-                        (r.Station != null ? "  • bench" : ""), 13, ok ? "23393b" : Muted);
-                    y += 52;
+                    bool ok = r.CanMake(Bag) && (r.Station == null || Nearby(r.Station) != null);
+                    Button(950, y, 311, string.Join(" + ", r.Output.Select(q => $"{q.Value} {NameOf(q.Key)}")), () => QueueCraft(r), ok, 42);
+                    TextAt(950, y + 57, string.Join(", ", r.Input.Select(p => $"{p.Value} {p.Key}")) +
+                        (r.Station != null ? "  • " + NameOf(r.Station) : ""), 13, ok ? Gold : Muted);
+                    y += 63;
                 }
                 TextAt(950, 683, "Shift + click queues five batches", 15, Muted);
                 TextAt(950, 721, "Start with wood from a tree.", 15);
@@ -73,18 +81,40 @@ public partial class Main
                 break;
             case "Build":
                 int row = 0;
-                foreach (var (id, item) in world.Data.Items.Where(p => p.Value.Layer != null))
+                Button(1110, 247, 151, "More parts  >", () => buildPage = (buildPage + 1) % ((world.Data.Items.Values.Count(it => it.Layer != null) + 5) / 6));
+                foreach (var (id, item) in world.Data.Items.Where(p => p.Value.Layer != null).Skip(buildPage * 6).Take(6))
                     Button(950, 300 + row++ * 52, 311, $"{item.Name}   × {Bag[id]}", () => selected = id, id == selected);
-                TextAt(950, 646, "Enclose a bed with walls and a door.", 15);
+                Button(950, 620, 311, planning ? "P   Blueprint mode" : "P   Instant build", () => planning = !planning, planning);
                 TextAt(950, 673, "Floors are optional. Press R to inspect.", 15);
                 TextAt(950, 716, "Green tiles allow placement.", 15, Muted);
                 TextAt(950, 742, "Right click recovers the top item.", 15, Muted);
                 TextAt(950, 768, "Esc returns to interaction.", 15, Muted);
                 break;
+            case "Actions": ActionList(); break;
             case "Chest": Storage(); break;
             case "Orders": Production(); break;
             case "Town": Town(); break;
         }
+    }
+
+    int actionPage;
+    void ActionList()
+    {
+        var ops = world.Actions(world.Player, context).ToArray();
+        var pages = Math.Max(1, (ops.Length + 8) / 9);
+        actionPage %= pages;
+        int y = 300;
+        foreach (var op in ops.Skip(actionPage * 9).Take(9))
+        {
+            bool available = world.CanUse(world.Player, context, op) && !world.Locked.Contains(context);
+            Button(950, y, 311, $"{op.Name}   {op.Duration:0.#}s", () =>
+            {
+                if (!world.Begin(world.Player, context, op.Name)) Say("Busy or missing requirements");
+            }, available);
+            y += 44;
+        }
+        if (pages > 1) Button(950, 705, 311, "Next actions  >", () => actionPage = (actionPage + 1) % pages);
+        TextAt(950, 770, "Gold actions are available. Esc cancels.", 14, Muted);
     }
 
     void Storage()
@@ -92,7 +122,8 @@ public partial class Main
         if (!world.Chests.TryGetValue(context, out var chest)) return;
         TextAt(1075, 277, $"{chest.Free} space free", 15, Muted);
         int y = 298;
-        foreach (var (id, item) in world.Data.Items)
+        var rules = world.Policies[context];
+        foreach (var (id, item) in world.Data.Items.Skip(storePage * 7).Take(7))
         {
             void MoveStack(bool deposit)
             {
@@ -100,10 +131,15 @@ public partial class Main
                 if (!world.Transfer(context, id, deposit, count)) Say("Check stock, reservations and space");
             }
             TextAt(950, y + 24, $"{item.Name}  {chest[id]}", 15);
-            Button(1100, y, 75, "Store", () => MoveStack(true));
-            Button(1185, y, 76, "Take", () => MoveStack(false));
+            int limit = rules.Limits.GetValueOrDefault(id, 100);
+            Button(1075, y, 57, limit == 0 ? "Off" : limit.ToString(), () => { if (!world.SetLimit(context, id, limit switch { 100 => 0, 0 => 10, 10 => 30, _ => 100 })) Say("Storage reserved"); });
+            Button(1137, y, 64, "Store", () => MoveStack(true));
+            Button(1206, y, 55, "Take", () => MoveStack(false));
             y += 46;
         }
+        Button(950, 630, 145, "More items  >", () => storePage = (storePage + 1) % ((world.Data.Items.Count + 6) / 7));
+        Button(1100, 630, 161, "Priority " + rules.Priority, () => rules.Priority = (rules.Priority + 1) % 4);
+        TextAt(950, 701, "Click a limit to change it or filter out.", 15);
         TextAt(950, 737, "Shift moves up to 10 units.", 15, Muted);
         TextAt(950, 765, "Esc closes storage.", 15, Muted);
     }
@@ -114,7 +150,7 @@ public partial class Main
         for (int i = 0; i < products.Length; i++)
         {
             int n = i;
-            Button(950, 300 + 47 * i, 311, NameOf(products[i].Product), () => productIndex = n, n == productIndex);
+            Button(950 + 156 * (i % 2), 300 + 45 * (i / 2), 152, NameOf(products[i].Product), () => productIndex = n, n == productIndex);
         }
         Button(950, 460, 150, "Maintain stock", () => maintain = true, maintain);
         Button(1110, 460, 151, "Make once", () => maintain = false, !maintain);
@@ -125,37 +161,59 @@ public partial class Main
         Button(1201, 515, 60, "+5", () => amount = Math.Min(999, amount + 5));
         void Set(int n)
         {
-            Say(world.Configure(context, products[productIndex], n, maintain)
+            Say(world.Configure(context, products[productIndex], n, maintain, automatic)
                 ? (n == 0 ? "Order cleared" : "Order scheduled") : "Wait until the worker returns");
         }
         Button(950, 575, 180, "Apply order", () => Set(amount), true);
         Button(1140, 575, 121, "Cancel", () => Set(0));
         TextAt(950, 650, world.Orders.TryGetValue(context, out var o) ? Describe(o) : "No active order", 15, Gold);
-        TextAt(950, 701, "Workers need a bed and a stocked", 15, Muted);
-        TextAt(950, 726, "chest with space for the output.", 15, Muted);
-        TextAt(950, 764, "Press C to craft by hand here.", 15);
+        Button(950, 410, 311, "Auto dependencies   " + (automatic ? "ON" : "OFF"), () => automatic = !automatic, automatic, 33);
+        TextAt(950, 675, o?.Status ?? "", 14, Muted);
+        var station = world.Stations[context];
+        TextAt(950, 701, "In   " + Stacks(station.Input), 14);
+        TextAt(950, 726, "Out   " + Stacks(station.Output), 14);
+        Button(950, 743, 311, "Recover one station stack", () => { if (!world.Unload(context)) Say("Station busy, empty or pack full"); });
     }
     string Describe(Order o) => NameOf(o.Recipe.Product) + (o.Maintain ?
         $"   keep {o.Target}  ·  stored {world.Stock(o.Recipe.Product)}" : $"   make {o.Remaining} more");
 
+    string Stacks(Inventory b) => string.Join(" ", b.Items.Select(p => $"{p.Value} {p.Key}"));
+    static string XY(Cell c) => $"{c.X},{c.Y}";
     void Town()
     {
-        TextAt(950, 311, $"{world.Residents.Count} settlers    ·    {Math.Max(0, world.Beds.Count - world.Residents.Count)} vacant beds");
-        TextAt(950, 344, $"STORAGE    /    {world.Chests.Count} chests", 15, Gold);
-        int i = 0;
-        foreach (var (id, item) in world.Data.Items)
+        float mins = Math.Max(1, world.Elapsed) / 60;
+        var count = world.Residents.Count;
+        var lines = world.Orders.Select(p => XY(p.Key) + " " + Describe(p.Value) + " · " + p.Value.Status)
+            .Concat(world.Data.Items.Keys.Where(id => world.Stock(id) > 0).Select(id => $"{NameOf(id)}   {world.Stock(id)}"))
+            .Concat(world.Rooms.Select(r => $"#{r.Id}   {r.Label}"))
+            .Concat(world.Locked.Select(c => "Reserved " + XY(c))).ToArray();
+        TextAt(950, 309, $"Food {world.Food}   ·   {world.Eaten / mins:0.0}/min   ·   Beds {count}/{world.Beds.Count}", 15);
+        TextAt(950, 333, $"Stations {world.Stations.Count}   ·   {world.Produced / mins:0.0} units/min   ·   Busy {world.BusySeconds / Math.Max(1, world.PopulationSeconds):P0}", 14);
+        TextAt(950, 357, $"Open orders {world.Orders.Values.Count(o => world.Demand(o) > 0)}   ·   Harvest {world.Gathering.Count}   ·   Plans {world.Plans.Count}", 14);
+        if (count > 0)
         {
-            TextAt(950 + 156 * (i % 2), 373 + i / 2 * 24, $"{item.Name}   {world.Stock(id)}", 14);
-            i++;
+            person %= count;
+            var w = world.Residents[person];
+            Button(950, 375, 311, $"Settler {person + 1}/{count}   ·   Next  >", () => person = (person + 1) % count);
+            var active = world.Uses.TryGetValue(w, out var use) ? use.Action.Name : w.Personal != null ? w.Activity : w.Step.ToString();
+            TextAt(950, 436, $"{active}   ·   Hunger {w.Hunger:0}   ·   Fatigue {w.Fatigue:0}", 14, Gold);
+            TextAt(950, 459, w.Reason + "   " + (w.Bed == null ? "Homeless" : ""), 14);
+            TextAt(950, 482, w.Failure.Length > 0 ? w.Failure :
+                w.Job is Job j ? $"{j.Count} {j.Item}   {XY(j.From)} → {XY(j.To)}" : Stacks(w.Bag), 14, Muted);
+            for (int i = 0; i < 4; i++)
+            {
+                int n = i;
+                Button(950 + i % 2 * 157, 496 + i / 2 * 40, 153, $"{(Role)i}   {w.Priorities[i]}", () => w.Priorities[n] = (w.Priorities[n] + 1) % 4, w.Priorities[i] > 0, 34);
+            }
         }
-        var lines = world.Residents.Select((w, n) => $"Settler {n + 1}   ·   {w.Step}" + (w.Bed == null ? "   ·   homeless" : ""))
-            .Concat(world.Orders.Values.Select(Describe)).ToArray();
-        int last = Math.Max(0, (lines.Length - 1) / 6);
-        page = Math.Min(page, last);
-        TextAt(950, 521, $"WORK    /    {world.Gathering.Count} marked resources", 15, Gold);
-        i = 0;
-        foreach (var s in lines.Skip(page * 6).Take(6)) TextAt(950, 552 + 26 * i++, s, 15);
-        if (last > 0) Button(950, 712, 311, $"Next page    {page + 1} / {last + 1}", () => page = (page + 1) % (last + 1));
-        TextAt(950, 778, "Click a workbench to assign orders.", 15, Muted);
+        else TextAt(950, 431, $"Enclose a bed and store {world.Data.FoodPerResident} food.", 15);
+        int pages = Math.Max(1, (lines.Length + 5) / 6);
+        page %= pages;
+        Button(950, 584, 311, $"Orders / stock / rooms / locks   {page + 1}/{pages} >", () => page = (page + 1) % pages);
+        int y = 646;
+        foreach (var line in lines.Skip(page * 6).Take(6))
+        {
+            TextAt(950, y, line, 12); y += 24;
+        }
     }
 }

@@ -4,18 +4,13 @@ using System.Numerics;
 
 namespace Hearth;
 
-public record Room(int Id, HashSet<Cell> Cells, Dictionary<Cell, string> Contents)
+public record Room(int Id, HashSet<Cell> Cells, Dictionary<Cell, string> Contents, string[] Roles)
 {
     public int Size => Cells.Count;
-    public bool Bedroom => Contents.ContainsValue("bed");
-    public bool Workshop => Contents.ContainsValue("bench");
-    public string Label => (Bedroom, Workshop) switch
-    {
-        (true, true) => "Bedroom + workshop",
-        (true, false) => "Bedroom",
-        (false, true) => "Workshop",
-        _ => "Unassigned"
-    };
+    public bool Bedroom => Roles.Contains("Bedroom");
+    public bool Workshop => Roles.Contains("Workshop");
+    public string Label => Roles.Length == 0 ? "Unassigned" : string.Join(" + ", Roles);
+
 }
 
 public partial class Worker(Vector2 spawn) : Actor(spawn)
@@ -27,13 +22,15 @@ public partial class World
 {
     public List<Room> Rooms { get; private set; } = new();
     public HashSet<Cell> Beds = new();
+    public bool InRoom(Cell c, string role) => Rooms.Any(r => r.Cells.Contains(c) && r.Roles.Contains(role));
+    public float Rate(Cell c) => InRoom(c, At(c) == "stove" ? "Kitchen" : "Workshop") ? 1.25f : 1;
     float arrival;
 
     partial void Changed()
     {
         Rooms = new RoomDetector(this).Detect();
         Beds.Clear();
-        foreach (var room in Rooms)
+        foreach (var room in Rooms.Where(r => r.Bedroom))
             foreach (var (cell, id) in room.Contents)
                 if (id == "bed") Beds.Add(cell);
         foreach (var worker in Residents)
@@ -54,12 +51,13 @@ public partial class World
                 w.Bed = vacant.First();
                 vacant.Remove(w.Bed.Value);
             }
-        if (vacant.Count > 0 && (arrival += dt) >= Data.ArrivalSeconds)
+        if (Food < (Residents.Count + 1) * Data.FoodPerResident) arrival = 0;
+        else if (vacant.Count > 0 && (arrival += dt) >= Data.ArrivalSeconds)
         {
-            var bed = vacant.First();
+            var bed = vacant.FirstOrDefault(b => b.Neighbors().Any(Open), vacant.First());
             // Arrive beside the bed, preferring a clear interior tile.
             var room = Rooms.First(r => r.Cells.Contains(bed));
-            var spawn = room.Cells.Concat(bed.Neighbors()).Where(Open)
+            var spawn = room.Cells.Concat(room.Cells.SelectMany(c => c.Neighbors())).Where(Open)
                 .OrderBy(c => Vector2.DistanceSquared(c.Center, bed.Center)).Cast<Cell?>().FirstOrDefault();
             if (spawn.HasValue)
                 Residents.Add(new(spawn.Value.Center) { Bed = bed });
@@ -98,7 +96,8 @@ internal class RoomDetector(World world)
                 }
                 if (outside) continue;
                 var contents = cells.Where(world.Objects.ContainsKey).ToDictionary(c => c, c => world.Objects[c]);
-                rooms.Add(new(y * World.Width + x, cells, contents));
+                var roles = world.Data.Rooms.Where(rule => rule.Value.All(group => group.Any(contents.ContainsValue))).Select(rule => rule.Key).ToArray();
+                rooms.Add(new(y * World.Width + x, cells, contents, roles));
             }
         return rooms;
     }

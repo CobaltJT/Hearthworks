@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Hearth;
+
+public record Interaction(string Name, float Duration, Func<bool> Available, Func<bool> Finish,
+    bool Exclusive = true, float Reach = 2.6f, Dictionary<string, int>? Tools = null,
+    Dictionary<string, int>? Cost = null, Dictionary<string, int>? Yield = null);
+
+public record Use(Cell Site, Interaction Action)
+{
+    public float Left = Action.Duration;
+}
+
+public partial class World
+{
+    public HashSet<Cell> Closed = new();
+    public Dictionary<Actor, Use> Uses = new();
+    public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
+    public IEnumerable<Interaction> Actions(Actor a, Cell c)
+    {
+        string? id = At(c);
+        if (id != null && ExtraActions.TryGetValue(id, out var extras))
+            foreach (var create in extras) yield return create(a, c);
+        bool Clear() => !Touches(Player.Position, c) && !Residents.Any(r => Touches(r.Position, c));
+        if (id == "door")
+        {
+            if (Closed.Contains(c)) yield return new("Open", 0, () => true, () => Closed.Remove(c));
+            else yield return new("Close", 0, Clear, () => Closed.Add(c));
+        }
+        if (id == "bed") yield return new("Sleep", Data.SleepSeconds,
+            () => a is not Worker w || w.Bed == c, () => { a.Fatigue = 0; return true; });
+        if (id == "chair") yield return new("Sit", 2, () => true, () => { a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
+        if (id is "tree" or "rock" or "bush")
+            yield return new("Gather", 0, () => true, () => Gather(a, c));
+        if (Chests.TryGetValue(c, out var chest))
+        {
+            foreach (var food in new[] { "meal", "berry" })
+                yield return new("Eat " + food, 1, () => chest[food] > 0, () =>
+                {
+                    if (!chest.Remove(food, 1)) return false;
+                    a.Hunger = Math.Max(0, a.Hunger - (food == "meal" ? 100 : 65) - (InRoom(c, "Dining room") ? 15 : 0));
+                    Eaten++; return true;
+                });
+            foreach (var (item, n) in chest.Items)
+                yield return new("Take " + item, 0, () => a.Bag.Free > 0, () => chest.Transfer(a.Bag, item, 1), false);
+            foreach (var (item, n) in a.Bag.Items)
+                yield return new("Store " + item, 0, () => RoomFor(c, item) > 0, () => a.Bag.Transfer(chest, item, 1), false);
+        }
+        foreach (var r in Data.Recipes.Where(r => r.Station != null && r.Station == id))
+            yield return new("Make " + r.Product, r.Seconds, () => r.CanMake(a.Bag),
+                () => new Craft(r, c).Advance(this, a, r.Seconds));
+    }
+    public int Eaten;
+    public bool CanUse(Actor actor, Cell site, Interaction action) =>
+        System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach &&
+        (action.Tools == null || actor.Bag.Has(action.Tools)) &&
+        (action.Cost == null || actor.Bag.Has(action.Cost)) &&
+        actor.Bag.Free + (action.Cost?.Values.Sum() ?? 0) >= (action.Yield?.Values.Sum() ?? 0) && action.Available();
+
+    public bool Begin(Actor a, Cell c, string name)
+    {
+        if (a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || Current?.Station == c || (a == Player && Current != null)) return false;
+        var op = Actions(a, c).FirstOrDefault(x => x.Name == name);
+        if (op == null || !CanUse(a, c, op)) return false;
+        Uses[a] = new(c, op);
+        if (op.Exclusive) Locked.Add(c);
+        return AdvanceUse(a, 0);
+    }
+    public void Cancel(Actor a)
+    {
+        if (Uses.Remove(a, out var use) && use.Action.Exclusive) Locked.Remove(use.Site);
+    }
+    bool AdvanceUse(Actor a, float dt)
+    {
+        var use = Uses[a];
+        var op = use.Action;
+        if (!CanUse(a, use.Site, op)) { Cancel(a); return false; }
+        if ((use.Left -= dt) > 0) return true;
+        Cancel(a);
+        if (!op.Finish()) return false;
+        if (op.Cost != null) foreach (var (id, n) in op.Cost) a.Bag.Remove(id, n);
+        if (op.Yield != null) foreach (var (id, n) in op.Yield) a.Bag.Add(id, n);
+        return true;
+    }
+}

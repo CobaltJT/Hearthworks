@@ -21,32 +21,49 @@ dotnet build
 
 | Input | Effect |
 | --- | --- |
-| WASD | Walk continuously with the camera following |
-| Click or E | Interact with a nearby tree, rock, chest or bench under the pointer |
-| C or Esc | Return to crafting and exit placement or storage |
-| Click a recipe | Craft one batch. Hold Shift to queue five. Stay near the bench for station recipes |
-| B | Select a building part, then click a green tile to place it. Right click to recover the top item |
-| R | Toggle room tint, ID, classification and size |
-| G | Toggle a nearby harvest assignment under the pointer. A gold dot marks the job |
-| T | View residents, housing, stored items, jobs and orders |
-| Store / Take | Transfer one unit. Shift transfers up to ten |
+| WASD | Walk continuously |
+| Click or E | Use the nearby object under the cursor. Click a tree, rock or berry bush to harvest eight units |
+| I | List object actions, durations and availability. Gold buttons indicate available actions |
+| C / Esc | Open crafting / cancel the current player action and exit placement |
+| Click recipe | Make one batch. Hold Shift to queue five. Stay near the required station |
+| B / P | Enter instant build / toggle blueprint placement. Choose a part and click the map |
+| Right click while building | Recover a placed part or cancel a plan and reclaim its material |
+| G | Mark or unmark a nearby harvest target for workers |
+| T | Inspect settlement statistics, residents, jobs, orders, stock, rooms and locks |
+| R | Toggle room tint, IDs, activity labels, destination lines and orange reservation markers |
+| Space / F | Pause or resume / toggle 1× and 4× simulation speed |
+| F5 / F9 | Save / load the single local slot in user://settlement.json |
 
-## First automated workshop
+Use **More**, **Recipes**, **More parts** and **More items** to cycle through pages. Player reach is 2.6 tiles. Doors are initially open and always enclose rooms. Click to toggle passage. Keep the doorway clear.
 
-1. Gather five trees for 40 wood. The first is two tiles west of spawn. Look farther west for more. Craft a bench, press B and place it nearby.
-2. Press C beside the bench. Craft 14 batches of planks for 28 planks. Make seven walls, one door, a bed and a chest. This uses 26 planks.
-3. Build a 3×3 ring with the door in the middle of one side. Leave that doorway accessible and put the bed in the center. Stand in the doorway to reach the rear corners. Floors are optional. Press R to see the bedroom. A settler arrives after five seconds.
-4. Place the chest outside near the bench. Leave a walkable path between the door, chest and bench. Exit build mode. Click the chest and Shift-click Store beside wood. Store another two wood for the restock test.
-5. Click the bench, select Planks, Maintain stock and 20, then Apply order. Watch the settler and press T to check the stock. Once 20 are stored, take four planks. The settler should make two more batches. Use G on trees to replenish wood.
-6. For a finite order, select Make once and set the number of output units. An in-progress trip must finish before changing the order.
+## First settlement
 
-## Design
+1. Harvest five trees and a berry bush. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B and place it.
+2. Stand beside the workbench. Press C and craft 14 batches of planks. Turn 26 planks into seven walls, one door, a bed and a chest. The chest is on the second recipe page.
+3. Build a 3×3 ring with a door centered on one side and a bed in the middle. Stand in the doorway to reach the rear corners. Floors are optional. Check the bedroom with R.
+4. Place the chest outside near the bench. Press Esc and click the chest. Store berries and at least 12 wood. Shift moves up to ten units. The first resident arrives after five seconds with at least two food items in settlement storage. Each new arrival needs a free bed and two food units per prospective resident including existing residents. Keep an accessible adjacent tile beside each bed.
+5. Click the bench. Select Planks, Maintain stock and 20, then Apply order. Watch deliveries under T. At 20 stored planks, take four and watch production resume. G can mark more trees and bushes in advance.
+6. Build a woodshop (four wood and one stone), then request two beds at the bench with Make once and Auto dependencies enabled. The bench or woodshop can supply missing planks. The woodshop also makes chips. Keep space for all outputs.
+7. Press P, select a bed and click inside another room. Workers haul the finished bed from storage and install it. To contribute manually, leave build mode and click the plan once to supply the part and again to finish. A pale blue plan turns gold when supplied. Until completion it leaves navigation and room boundaries unchanged.
+8. Add a stove and maintain meals from berries and wood. A stone shop makes blocks from stone and walls from blocks. Enable automatic dependencies on the stone wall order to process raw stone on the same station.
 
-- `Model/` is plain C# using System.Numerics. The World partial files share a small grid and coordinate the systems. Movement checks the same blocking tiles used by navigation. Floors occupy a separate layer.
-- `catalog.json` defines item IDs, layers, walkability, recipes, durations and arrival delay. Inventory counts one stack per ID and limits total units. Craft checks materials, capacity and station at completion for both players and workers.
-- RoomDetector flood-fills four-connected cells. Walls and doors stop the fill. Areas reaching the map edge are outside. Room IDs derive from the first interior tile and can change after remodeling. Beds and benches determine roles independently.
-- Workers reserve a work site and a chest per trip. Collection protects input quantities and delivery reserves free space. Workers follow breadth-first paths one tile at a time, carrying inventory continuously. Interrupted jobs release locks and prioritize returning cargo. Stock orders account for products in transit.
-- `Main.cs`, `Hud.cs` and `Landscape.cs` handle input, camera offset and drawing in a single Godot scene. The simulation requires no Godot nodes. GDScript drives the scene smoke test.
+## Managing work
+
+- In a chest, cycle the numeric limit through Off, 10, 30 and 100. Off prevents new deposits. Limits never discard existing stock. Each chest holds 100 units total. Higher storage priority attracts deliveries.
+- In T, select a resident and cycle each work preference from 0 (disabled) through 3 (highest). Keep at least one hauler and one operator available. Workers can have multiple roles. Gatherers deliver their own harvest. Haulers supply blueprints and stations and retrieve output. Builders finish supplied plans.
+- Hunger and fatigue rise with time. Urgent needs preempt jobs. Residents eat from accessible chests and sleep in assigned beds. Without supplies or access, urgent workers travel and craft at 45% speed. The town panel reports lifetime consumption and production per simulated minute and time spent working.
+- Room rules in catalog.json combine required groups, each listing alternatives. Bedrooms supply beds. Enclosed workshops and kitchens accelerate their respective stations by 25%. A chest in a dining room improves berry meals. Storage rooms get a delivery preference. A room can serve several roles.
+- If an order stalls, read its status, inspect worker priorities, paths and locks, check the station input and output and verify chest limits. Cancel a superseded order and use **Recover one station stack** to reclaim staged goods. Occupied stations become editable between jobs.
+
+## Architecture and tradeoffs
+
+The Godot scene handles input, drawing and file access. Model/ is engine-independent C#. The World partial files coordinate the live grid, shared actor actions and timestep. RoomDetector flood-fills four-connected cells. Route finds cardinal paths to adjacent interaction tiles. Actors can overlap and player reach ignores line of sight.
+
+Interaction definitions combine availability, range, time, optional tools, costs, yields and completion effects. ExtraActions accepts additional factories by object ID. Craft handles both actor inventories and station buffers. Each station has separate 64-unit input and output inventories. A job exclusively locks its endpoints, and each transfer moves actual stacks. Interrupted workers return cargo to suitable storage before new work.
+
+The planner derives one batch at a time from the first output of each recipe. It tracks active and in-transit products and detects cyclic dependencies. Each station accepts one explicit order. Temporary upstream batches are recalculated. Whole batches can overshoot a target. Stocks include isolated chests. A blocked layout or full storage can require player intervention. Raw resources are finite and harvest assignments are manual.
+
+Save format 1 identifies structures by tile, workers by GUID and recipes by station type and primary output. Keep those IDs unique. Loading rebuilds rooms and resets incomplete actions, paths and reservations. Unfinished crafts have not consumed inputs. Carried goods and buffered materials persist. Saving replaces the previous slot.
 
 ## Verification
 
@@ -56,13 +73,8 @@ Run from the root with GODOT set as above. The console suite needs only the .NET
 dotnet run --project Tests
 dotnet build
 "$GODOT" --headless --script res://Smoke.gd
+# Extended Linux UI check with an isolated save directory
+XDG_DATA_HOME=$(mktemp -d) "$GODOT" --headless --script res://Smoke.gd -- --check-save
 ```
 
-The seven simulation checks cover stacks and transfers, timing, construction, room roles, housing, production stop/restart, contention, full storage and rerouting. The scene test sends mouse events to harvest, craft, place and recover a bench.
-
-## Prototype limits
-
-- No persistence. Resources are finite. The map and character graphics are simple placeholders.
-- Player reach is 2.6 tiles and ignores line of sight. Characters can share space. Workers need a reachable adjacent tile. Settlers appear inside the bedroom or beside the bed, stay after losing housing and accept replacement beds.
-- One order per bench. Each batch uses a single chest for both input and output and needs free space for the entire output before pickup. Keep stock targets within storage capacity. Whole batches can exceed odd targets by one plank.
-- Workers prioritize production over marked resources. Orders use settlement-wide totals, including isolated chests. A blocked worker with cargo waits for accessible storage. No advanced scheduling or automatic harvesting based on demand.
+The simulation tests exercise inventory conservation, crafting, rooms, housing, interrupted routes, specialist work, dependency cycles, storage filters, construction, meals, rest, and saves during transport and production. The scene tests dispatch mouse and keyboard events to the game.

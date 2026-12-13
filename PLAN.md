@@ -9,3 +9,12 @@ The checkout has no prior files or conventions. Build a single local scene in Go
 5. Connect production orders, settlement controls and tests for the full loop.
 
 Use unit capacity and one stack per item type. Recompute paths between steps on this small map. Run the same inventory and recipe operations for both actors. Validate with dotnet build, simulation tests and a headless scene launch.
+
+## Stage 2
+
+6. Share timed, cancellable interactions and locks between input and simulation.
+7. Select food and rest around work, preserving interrupted cargo.
+8. Derive bounded upstream batches from station recipes and current shortages.
+9. Replace coupled chest-to-bench trips with independently scored physical deliveries, buffered production and collection. Reuse grid paths and counted inventories.
+10. Derive room roles from rules, require provisions and support material-backed plans.
+11. Snapshot logical state with stable coordinates and actor IDs. Rebuild routes and claims. Exercise interrupted jobs and resumed chains in the console suite.

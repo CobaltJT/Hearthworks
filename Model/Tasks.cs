@@ -5,14 +5,15 @@ using System.Numerics;
 
 namespace Hearth;
 
-public enum Step { Idle, Gather, Collect, Craft, Deliver }
+public enum Step { Idle, Gather, Collect, Craft, Deliver, Pickup, Build }
 
 public partial class Worker
 {
     public Step Step;
     public Cell Target, Store;
     public Cell? Waypoint;
-    public int Space;
+    public Job? Job;
+    public int[] Priorities = { 2, 2, 2, 2 };
     public Craft? Action;
     public float Retry;
 }
@@ -41,15 +42,17 @@ public partial class World
     bool Arrived(Worker w, Cell goal, float dt)
     {
         var here = Cell.At(w.Position);
+        if (w.Waypoint == null && Vector2.DistanceSquared(w.Position, here.Center) > .0001f)
+            w.Waypoint = here;
         if (w.Waypoint == null)
         {
             var next = Route(here, goal);
-            if (next == null) { Release(w); return false; }
+            if (next == null) { Fail(w, "Route blocked"); return false; }
             if (next == here) return true;
             w.Waypoint = next;
         }
         var point = w.Waypoint.Value;
-        if (!Open(point)) { Release(w); return false; }
+        if (!Open(point)) { Fail(w, "Route blocked"); return false; }
         var delta = point.Center - w.Position;
         float speed = dt * 3.6f;
         if (delta.Length() <= speed)
@@ -61,86 +64,107 @@ public partial class World
         return false;
     }
 
+    public float Elapsed, BusySeconds, PopulationSeconds;
+    public int Produced;
     void Release(Worker w)
     {
         Locked.Remove(w.Target);
         Locked.Remove(w.Store);
-        Chests[w.Store].Release(w.Space);
-        w.Space = 0;
+        w.Job = null;
         w.Step = Step.Idle;
         w.Action = null;
         w.Waypoint = null;
-        w.Retry = .35f;
+        w.Retry = .12f;
     }
 
-    // One exclusive chest and work site per trip. Hold output capacity
-    // even while the worker is in transit. Cargo survives interrupted jobs.
-    bool Claim(Worker w, Cell store, Cell target, int space, Step step)
+    void Fail(Worker w, string reason)
     {
-        if (Locked.Contains(store) || Locked.Contains(target) || Chests[store].Free < space) return false;
-        var start = Cell.At(w.Position);
-        if (Route(start, store) == null || (target != store && Route(start, target) == null)) return false;
-        Chests[store].Hold(space);
-        Locked.Add(store);
-        Locked.Add(target);
-        w.Store = store;
-        w.Target = target;
-        w.Space = space;
-        w.Step = step;
-        return true;
+        if (w.Step != Step.Idle) Release(w);
+        else { w.Personal = null; w.Waypoint = null; w.CheckNeeds = 1; }
+        w.Failure = reason; w.Retry = .5f;
     }
 
     void Assign(Worker w)
     {
-        if (w.Bag.Items.Count > 0)
+        var here = Cell.At(w.Position);
+        bool cargo = w.Bag.Items.Count > 0;
+        var candidates = cargo ? w.Bag.Items.SelectMany(p => ToStorage(here, p.Key, p.Value, Step.Deliver)) : Jobs();
+        float Score(Job j) => w.Priorities[(int)j.Role] * 50 + j.Bonus -
+            Vector2.Distance(w.Position, j.From.Center) - Vector2.Distance(j.From.Center, j.To.Center);
+        w.Reason = "Idle";
+        foreach (var j in candidates.Where(j => cargo || w.Priorities[(int)j.Role] > 0).OrderByDescending(Score))
         {
-            foreach (var c in Chests.Keys)
-                if (Claim(w, c, c, w.Bag.Items.Values.Sum(), Step.Deliver)) return;
+            if (Locked.Contains(j.To) || Current?.Station == j.To ||
+                (!cargo && (Locked.Contains(j.From) || Current?.Station == j.From))) continue;
+            if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
+            { w.Failure = "No route to " + j.Item; continue; }
+            w.Job = j;
+            w.Target = cargo ? j.To : j.From;
+            w.Store = j.To;
+            Locked.Add(w.Store);
+            Locked.Add(w.Target);
+            w.Step = j.Kind;
+            w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priorities[(int)j.Role];
+            w.Failure = "";
+            if (j.Recipe != null && j.Kind == Step.Craft) w.Action = new(j.Recipe, j.From, Stations[j.From]);
             return;
         }
-        FindProduction(w);
-        if (w.Step != Step.Idle) return;
-        Gathering.RemoveWhere(c => At(c) is not ("tree" or "rock"));
-        foreach (var c in Gathering)
-            foreach (var store in Chests.Keys)
-                if (Claim(w, store, c, 8, Step.Gather)) return;
+        if (cargo) w.Failure = "No storage for cargo";
     }
-
-    partial void FindProduction(Worker w);
-    partial void Produce(Worker w, float dt);
 
     partial void RunTasks(float dt)
     {
+        Elapsed += dt;
+        PopulationSeconds += dt * Residents.Count;
         foreach (var w in Residents)
         {
+            if (PersonalTime(w, dt)) continue;
             if (w.Step == Step.Idle)
             {
                 if ((w.Retry -= dt) <= 0)
                 {
                     Assign(w);
-                    w.Retry = .6f;
+                    if (w.Step == Step.Idle) Seek(w, false);
+                    w.Retry = .45f;
                 }
                 continue;
             }
-            var goal = w.Step is Step.Deliver or Step.Collect ? w.Store : w.Target;
-            if (!Arrived(w, goal, dt)) continue;
+            BusySeconds += dt;
+            var j = w.Job!;
+            var goal = w.Step == Step.Deliver ? j.To : j.From;
+            if (!Arrived(w, goal, dt * w.Efficiency)) continue;
             switch (w.Step)
             {
                 case Step.Gather:
-                    if (Gather(w, w.Target))
-                    {
-                        Gathering.Remove(w.Target);
-                        w.Step = Step.Deliver;
-                    }
-                    else Release(w);
+                    if (Gather(w, j.From)) w.Step = Step.Deliver;
+                    else Fail(w, "Harvest failed");
+                    break;
+                case Step.Collect:
+                case Step.Pickup:
+                    var source = w.Step == Step.Collect ? Chests[j.From] : Stations[j.From].Output;
+                    if (source.Transfer(w.Bag, j.Item, j.Count)) w.Step = Step.Deliver;
+                    else Fail(w, "Pickup failed");
                     break;
                 case Step.Deliver:
-                    var chest = Chests[w.Store];
-                    Release(w);
-                    foreach (var (id, n) in w.Bag.Items.ToArray()) w.Bag.Transfer(chest, id, n);
+                    Inventory destination = Chests.TryGetValue(j.To, out var chest) ? chest :
+                        Plans.TryGetValue(j.To, out var plan) ? plan.Materials : Stations[j.To].Input;
+                    if (w.Bag.Transfer(destination, j.Item, j.Count)) Release(w);
+                    else Fail(w, "Delivery blocked");
                     break;
-                default:
-                    Produce(w, dt);
+                case Step.Craft:
+                    if (!w.Action!.Valid(this, w)) { Fail(w, "Missing input"); break; }
+                    if (!w.Action.Advance(this, w, dt * w.Efficiency * Rate(j.From))) break;
+                    Produced += j.Recipe!.Output.Values.Sum();
+                    if (Orders.TryGetValue(j.From, out var order) && order.Recipe == j.Recipe && !order.Maintain)
+                    {
+                        order.Remaining -= j.Recipe.Output[j.Item];
+                        if (order.Remaining <= 0) Orders.Remove(j.From);
+                    }
+                    Release(w);
+                    break;
+                case Step.Build:
+                    Release(w);
+                    if (!Complete(w, j.From)) w.Failure = "Occupied construction site";
                     break;
             }
         }

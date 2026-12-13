@@ -36,6 +36,7 @@ public partial class Main
             Rect(-17, 11, 36, 9, "2e453c50");
             switch (id)
             {
+                case "bush": Dot(0, 0, 16, "356243"); Dot(-6, -3, 4, "ef5961"); Dot(6, 4, 4, "dd3542"); break;
                 case "tree":
                     Rect(-5, -6, 10, 24, "644734");
                     Dot(0, -7, 22, "295849"); Dot(-10, -11, 14, "357454");
@@ -44,12 +45,27 @@ public partial class Main
                 case "rock":
                     Dot(1, 3, 16, "505e61"); Dot(-4, -2, 13, "87938e");
                     Dot(8, 5, 9, "707e81"); Rect(-10, -10, 10, 4, "bec5b0"); break;
+                case "brick":
+                    Rect(-22, -21, 44, 43, "455557");
+                    for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) Rect(-21 + j * 22, -20 + i * 14, 20, 12, i == 0 ? "b6bca9" : "808c87");
+                    break;
+                case "chair":
+                    Rect(-12, -16, 24, 32, "644734"); Rect(-10, -5, 20, 18, "d09258"); break;
+                case "table":
+                    Rect(-19, -11, 38, 30, "593e32"); Rect(-20, -16, 40, 28, "b77d47"); Dot(6, -6, 6, "f2dba9"); break;
+                case "stove":
+                    Rect(-17, -18, 34, 36, "4e5153"); Dot(0, -6, 12, "8e9486"); Dot(0, -6, 8, "c8823c");
+                    Rect(-9, 8, 18, 6, "f09743"); break;
+                case "mason":
+                    Rect(-20, -16, 40, 34, "545457"); Rect(-16, -13, 31, 20, "a6aea5"); Rect(-8, -9, 6, 22, "795342"); Rect(-14, -10, 20, 8, "425155"); break;
+                case "saw":
+                    Rect(-20, -16, 40, 34, "664432"); Rect(-20, -15, 40, 24, "c69155"); Dot(0, -4, 12, "ded8bb"); Dot(0, -4, 5, "667277"); break;
                 case "wall":
                     Rect(-22, -20, 44, 42, "643f32"); Rect(-21, -21, 42, 30, "9b6343");
                     Rect(-20, -20, 40, 9, "dfab6c"); Rect(-18, 10, 6, 10, "815038"); break;
                 case "door":
                     Rect(-22, -19, 44, 38, "b88657"); Rect(-22, -22, 7, 44, "663f2c");
-                    Rect(15, -22, 7, 44, "663f2c"); Rect(-15, 11, 30, 4, "f5ce83"); break;
+                    Rect(15, -22, 7, 44, "663f2c"); Rect(-15, 11, 30, 4, "f5ce83"); if (world.Closed.Contains(cell)) Rect(-15, -18, 30, 36, "554034"); break;
                 case "bed":
                     Rect(-16, -21, 32, 42, "6b4834"); Rect(-13, -18, 26, 12, "fff1cc");
                     Rect(-13, -5, 26, 21, "ac4a3c"); Rect(-13, -5, 26, 4, "ee9570"); break;
@@ -63,6 +79,24 @@ public partial class Main
                     Rect(-16, 4, 32, 10, "99603b"); Rect(-4, -1, 8, 8, "ffcf62"); break;
             }
             if (world.Gathering.Contains(cell) || world.Orders.ContainsKey(cell)) Dot(16, -17, 5, "ffcf62");
+        }
+        foreach (var (site, plan) in world.Plans)
+        {
+            var p = Pos(site);
+            DrawRect(new(p - new V(21, 21), new(42, 42)), Ink("19436d99"));
+            DrawRect(new(p - new V(21, 21), new(42, 42)), Ink(plan.Ready ? "ffe698" : "96e6ff"), false, 2);
+            TextAt(p.X - 16, p.Y + 4, NameOf(plan.Item)[..3], 13);
+        }
+        if (debug)
+        {
+            foreach (var c in world.Locked) DrawCircle(Pos(c) + new V(-14, -14), 5, Ink("ec7657"));
+            foreach (var a in world.Residents)
+            {
+                var p = Origin + Screen(a.Position);
+                Cell? goal = a.Personal ?? (a.Step == Step.Idle ? null : a.Step == Step.Deliver ? a.Store : a.Target);
+                if (goal is Cell g) DrawLine(p, Pos(g), Ink("ffdfa6"), 2);
+                TextAt(p.X - 18, p.Y - 27, world.Uses.TryGetValue(a, out var use) ? use.Action.Name : a.Personal != null ? a.Activity : a.Step.ToString(), 13, "122c32");
+            }
         }
         if (debug)
             foreach (var r in world.Rooms)
@@ -84,7 +118,7 @@ public partial class Main
         if (Mouse.X < 928)
         {
             var p = Pos(Target);
-            var col = tab != "Build" ? "fff3cd" : world.CanPlace(Target, selected) ? "83ffab" : "ff6c5e";
+            var col = tab != "Build" ? "fff3cd" : planning ? (world.CanPlan(Target, selected) ? "96e6ff" : "ff6c5e") : world.CanPlace(Target, selected) ? "83ffab" : "ff6c5e";
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col + "44"));
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col), false, 3);
             if (tab == "Build") TextAt(p.X - 17, p.Y + 5, NameOf(selected)[..3], 14, "182729");

@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Hearth;
 
 public record Item(string Name, string? Layer = null, bool Walkable = false);
-public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds)
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
 }
@@ -18,11 +18,11 @@ public record Recipe(Dictionary<string, int> Input, Dictionary<string, int> Outp
 }
 
 // Check again at completion so walking away or moving materials cancels safely.
-public class Craft(Recipe recipe, Cell? station)
+public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
 {
     public Cell? Station { get; } = recipe.Station == null ? null : station;
     public float Remaining = recipe.Seconds;
-    public bool Valid(World world, Actor actor) => recipe.CanMake(actor.Bag) &&
+    public bool Valid(World world, Actor actor) => (buffer == null ? recipe.CanMake(actor.Bag) : buffer.Input.Has(recipe.Input) && buffer.Output.Free >= recipe.Output.Values.Sum()) &&
         (recipe.Station == null || Station is Cell c && actor.Near(c) && world.At(c) == recipe.Station);
 
     public bool Advance(World world, Actor actor, float dt)
@@ -30,8 +30,8 @@ public class Craft(Recipe recipe, Cell? station)
         if (Remaining <= 0 || !Valid(world, actor)) return false;
         Remaining -= dt;
         if (Remaining > 0) return false;
-        foreach (var (id, n) in recipe.Input) actor.Bag.Remove(id, n);
-        foreach (var (id, n) in recipe.Output) actor.Bag.Add(id, n);
+        foreach (var (id, n) in recipe.Input) (buffer?.Input ?? actor.Bag).Remove(id, n);
+        foreach (var (id, n) in recipe.Output) (buffer?.Output ?? actor.Bag).Add(id, n);
         return true;
     }
 }
@@ -45,11 +45,12 @@ public partial class World
     public void Start(Recipe r, Cell? station)
     {
         var job = new Craft(r, station);
-        if (Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
+        if (!Uses.ContainsKey(Player) && Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
     }
     public void Tick(float dt)
     {
         if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt))) Current = null;
+        foreach (var a in Uses.Keys.ToArray()) AdvanceUse(a, dt);
         Work(dt);
     }
     partial void Work(float dt);
@@ -59,29 +60,42 @@ public partial class World
     public bool CanPlace(Cell c, string id)
     {
         if (!Inside(c) || !Player.Near(c) || Player.Bag[id] < 1 || Locked.Contains(c)) return false;
+        return !Plans.ContainsKey(c) && FreeSite(c, id);
+    }
+    bool FreeSite(Cell c, string id)
+    {
         var item = Data.Items[id];
-        if (item.Layer == "floor") return !Floors.Contains(c) && At(c) is not ("tree" or "rock");
+        if (item.Layer == "floor") return !Floors.Contains(c) && At(c) is not ("tree" or "rock" or "bush");
         return item.Layer != null && At(c) == null && (item.Walkable ||
             (!Touches(Player.Position, c) && !Residents.Any(a => Touches(a.Position, c))));
     }
     public bool Place(Cell c, string id)
     {
         if (!CanPlace(c, id)) return false;
-        Player.Bag.Remove(id, 1);
+        return Install(c, id, Player.Bag);
+    }
+    bool Install(Cell c, string id, Inventory bag)
+    {
+        if (!bag.Remove(id, 1)) return false;
         if (Data.Items[id].Layer == "floor") Floors.Add(c);
         else Objects.Add(c, id);
-        if (id == "chest") Chests.Add(c, new(100));
+        if (id == "chest") { Chests.Add(c, new(100)); Policies[c] = new(); }
+        if (IsStation(id)) Stations[c] = new();
         Changed();
         return true;
     }
     public bool Remove(Cell c)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || At(c) is "tree" or "rock" ||
+        if (Current?.Station == c) return false;
+        if (Stations.TryGetValue(c, out var station) && !station.Empty) return false;
+        if (!Player.Near(c) || Locked.Contains(c) || At(c) is "tree" or "rock" or "bush" ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
         var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
         if (id == null || !Player.Bag.Add(id, 1)) return false;
         if (!Objects.Remove(c)) Floors.Remove(c);
         Chests.Remove(c);
+        Policies.Remove(c); Stations.Remove(c);
+        Closed.Remove(c);
         Changed();
         return true;
     }

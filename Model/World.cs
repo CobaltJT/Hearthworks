@@ -20,6 +20,7 @@ public readonly record struct Cell(int X, int Y)
 public class Actor(Vector2 position)
 {
     public Vector2 Position = position;
+    public float Hunger, Fatigue;
     public Inventory Bag = new(160);
     public bool Near(Cell c) => Vector2.Distance(Position, c.Center) <= 2.6f;
 }
@@ -31,7 +32,7 @@ public partial class World
     public Dictionary<Cell, string> Objects = new();
     public string? At(Cell c) => Objects.GetValueOrDefault(c);
     public static bool Inside(Cell c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
-    public bool Open(Cell c) => Inside(c) && (At(c) is not string id || Data.Items.GetValueOrDefault(id)?.Walkable == true);
+    public bool Open(Cell c) => Inside(c) && !Closed.Contains(c) && (At(c) is not string id || Data.Items.GetValueOrDefault(id)?.Walkable == true);
     public World(Catalog data)
     {
         Data = data;
@@ -41,6 +42,7 @@ public partial class World
                     Objects[new(x, y)] = (x + y) % 5 == 0 ? "rock" : "tree";
         Objects[new(20, 17)] = "tree";
         Objects[new(24, 18)] = "rock";
+        for (int x = 4; x < Width; x += 6) Objects[new(x, 13)] = "bush";
     }
 
     public static bool Touches(Vector2 v, Cell c) =>
@@ -70,8 +72,8 @@ public partial class World
 
     public bool Gather(Actor actor, Cell c)
     {
-        if ((actor == Player && Locked.Contains(c)) || !actor.Near(c) || At(c) is not ("tree" or "rock")) return false;
-        if (!actor.Bag.Add(At(c) == "tree" ? "wood" : "stone", 8)) return false;
+        if ((actor == Player && Locked.Contains(c)) || !actor.Near(c) || At(c) is not ("tree" or "rock" or "bush")) return false;
+        if (!actor.Bag.Add(At(c) == "tree" ? "wood" : At(c) == "bush" ? "berry" : "stone", 8)) return false;
         Objects.Remove(c);
         Gathering.Remove(c);
         foreach (var room in Rooms) room.Contents.Remove(c);

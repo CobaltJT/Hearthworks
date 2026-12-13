@@ -1,23 +1,301 @@
 {
   "ArrivalSeconds": 5,
   "Items": {
-    "wood": {"Name":"Wood"},
-    "stone": {"Name":"Stone"},
-    "plank": {"Name":"Planks"},
-    "bench": {"Name":"Workbench","Layer":"object"},
-    "wall": {"Name":"Wall","Layer":"boundary"},
-    "floor": {"Name":"Floor","Layer":"floor"},
-    "door": {"Name":"Door","Layer":"boundary","Walkable":true},
-    "bed": {"Name":"Bed","Layer":"object"},
-    "chest": {"Name":"Chest","Layer":"object"}
+    "berry": {
+      "Name": "Berries"
+    },
+    "meal": {
+      "Name": "Meal"
+    },
+    "wood": {
+      "Name": "Wood"
+    },
+    "stone": {
+      "Name": "Stone"
+    },
+    "plank": {
+      "Name": "Planks"
+    },
+    "bench": {
+      "Name": "Workbench",
+      "Layer": "object"
+    },
+    "wall": {
+      "Name": "Wall",
+      "Layer": "boundary"
+    },
+    "floor": {
+      "Name": "Floor",
+      "Layer": "floor"
+    },
+    "door": {
+      "Name": "Door",
+      "Layer": "boundary",
+      "Walkable": true
+    },
+    "bed": {
+      "Name": "Bed",
+      "Layer": "object"
+    },
+    "chest": {
+      "Name": "Chest",
+      "Layer": "object"
+    },
+    "mason": {
+      "Name": "Stone shop",
+      "Layer": "object"
+    },
+    "stove": {
+      "Name": "Stove",
+      "Layer": "object"
+    },
+    "block": {
+      "Name": "Block"
+    },
+    "brick": {
+      "Name": "Stone wall",
+      "Layer": "boundary"
+    },
+    "chair": {
+      "Name": "Chair",
+      "Layer": "object"
+    },
+    "table": {
+      "Name": "Table",
+      "Layer": "object"
+    },
+    "saw": {
+      "Name": "Woodshop",
+      "Layer": "object"
+    },
+    "woodchip": {
+      "Name": "Chips"
+    }
   },
   "Recipes": [
-    {"Input":{"wood":5},"Output":{"bench":1},"Seconds":1},
-    {"Input":{"wood":1},"Output":{"plank":2},"Station":"bench","Seconds":0.55},
-    {"Input":{"plank":2},"Output":{"wall":1},"Seconds":0.25},
-    {"Input":{"plank":1},"Output":{"floor":1},"Seconds":0.2},
-    {"Input":{"plank":3},"Output":{"door":1},"Seconds":0.5},
-    {"Input":{"plank":5},"Output":{"bed":1},"Station":"bench","Seconds":1},
-    {"Input":{"plank":4},"Output":{"chest":1},"Station":"bench","Seconds":0.8}
-  ]
+    {
+      "Input": {
+        "wood": 5
+      },
+      "Output": {
+        "bench": 1
+      },
+      "Seconds": 1
+    },
+    {
+      "Input": {
+        "wood": 1
+      },
+      "Output": {
+        "plank": 2
+      },
+      "Station": "bench",
+      "Seconds": 0.55
+    },
+    {
+      "Input": {
+        "plank": 2
+      },
+      "Output": {
+        "wall": 1
+      },
+      "Seconds": 0.25
+    },
+    {
+      "Input": {
+        "plank": 1
+      },
+      "Output": {
+        "floor": 1
+      },
+      "Seconds": 0.2
+    },
+    {
+      "Input": {
+        "plank": 3
+      },
+      "Output": {
+        "door": 1
+      },
+      "Seconds": 0.5
+    },
+    {
+      "Input": {
+        "plank": 5
+      },
+      "Output": {
+        "bed": 1
+      },
+      "Station": "bench",
+      "Seconds": 1
+    },
+    {
+      "Input": {
+        "plank": 4
+      },
+      "Output": {
+        "chest": 1
+      },
+      "Station": "bench",
+      "Seconds": 0.8
+    },
+    {
+      "Input": {
+        "wood": 3,
+        "stone": 3
+      },
+      "Output": {
+        "mason": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "stone": 4
+      },
+      "Output": {
+        "stove": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "stone": 2
+      },
+      "Output": {
+        "block": 2
+      },
+      "Seconds": 1,
+      "Station": "mason"
+    },
+    {
+      "Input": {
+        "block": 2
+      },
+      "Output": {
+        "brick": 1
+      },
+      "Seconds": 1,
+      "Station": "mason"
+    },
+    {
+      "Input": {
+        "berry": 2,
+        "wood": 1
+      },
+      "Output": {
+        "meal": 2
+      },
+      "Seconds": 1,
+      "Station": "stove"
+    },
+    {
+      "Input": {
+        "plank": 2
+      },
+      "Output": {
+        "chair": 1
+      },
+      "Seconds": 1,
+      "Station": "bench"
+    },
+    {
+      "Input": {
+        "plank": 3
+      },
+      "Output": {
+        "table": 1
+      },
+      "Seconds": 1,
+      "Station": "bench"
+    },
+    {
+      "Input": {
+        "wood": 4,
+        "stone": 1
+      },
+      "Output": {
+        "saw": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "wood": 2
+      },
+      "Output": {
+        "plank": 4,
+        "woodchip": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "plank": 2
+      },
+      "Output": {
+        "wall": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "plank": 1
+      },
+      "Output": {
+        "floor": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "plank": 3
+      },
+      "Output": {
+        "door": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    }
+  ],
+  "SleepSeconds": 5,
+  "FoodPerResident": 2,
+  "Rooms": {
+    "Bedroom": [
+      [
+        "bed"
+      ]
+    ],
+    "Workshop": [
+      [
+        "bench",
+        "saw",
+        "mason"
+      ]
+    ],
+    "Kitchen": [
+      [
+        "stove"
+      ]
+    ],
+    "Dining room": [
+      [
+        "table"
+      ],
+      [
+        "chair"
+      ]
+    ],
+    "Storage room": [
+      [
+        "chest"
+      ]
+    ]
+  }
 }

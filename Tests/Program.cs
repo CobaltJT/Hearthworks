@@ -9,7 +9,7 @@ static void Check(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 var data = Catalog.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "catalog.json")));
-Recipe RecipeFor(string id) => data.Recipes.Single(r => r.Product == id);
+Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
 Check(a.Add("wood", 5) && a.Add("wood", 3) && a["wood"] == 8, "stack");
@@ -82,12 +82,19 @@ for (int y = 17; y <= 19; y++)
 Check(w.Rooms.Count == 0 && w.Beds.Count == 0, "open room");
 Check(w.Place(door, "door") && w.Open(door), "passable door");
 Check(w.Rooms.Single().Bedroom && w.Rooms.Single().Size == 1 && w.Beds.Count == 1, "bedroom");
+Wait(data.ArrivalSeconds + 1);
+Check(w.Residents.Count == 0, "food required");
+Check(w.Place(chest, "chest"), "provisions chest");
+Walk(22, 15);
+Check(w.Gather(p, new(22, 13)), "gather berries");
+Walk(22, 17);
+Check(w.Transfer(chest, "berry", true, 8), "food deposit");
 Wait(data.ArrivalSeconds - .2f);
 Check(w.Residents.Count == 0, "delay");
 Wait(.5f);
 var worker = w.Residents.Single();
 Check(worker.Bed == bed, "arrival");
-Check(w.Place(chest, "chest") && w.Transfer(chest, "wood", true, 12), "deposit");
+Check(w.Transfer(chest, "wood", true, 12), "deposit");
 Check(!w.Remove(chest), "protect stored items");
 Console.WriteLine("PASS construction, flood fill and housing");
 
@@ -150,7 +157,7 @@ interrupted.Residents.Add(new(new Cell(22, 17).Center));
 interrupted.Configure(bench, plank, 2, true);
 interrupted.Tick(.02f);
 Check(!interrupted.Transfer(chest, "wood", false, 1), "protect committed wood");
-for (int i = 0; i < 100 && interrupted.Residents[0].Step != Step.Craft; i++) interrupted.Tick(.02f);
+for (int i = 0; i < 100 && interrupted.Residents[0].Step != Step.Deliver; i++) interrupted.Tick(.02f);
 Check(interrupted.Residents[0].Bag["wood"] == 1, "worker carries real input");
 interrupted.Move(interrupted.Player, new(-.1f, -.1f));
 foreach (var cell in bench.Neighbors()) Check(interrupted.Place(cell, "wall"), "block route");
@@ -160,3 +167,155 @@ Check(interrupted.Remove(new(22, 16)), "open path");
 for (int i = 0; i < 500; i++) interrupted.Tick(.02f);
 Check(interrupted.Stock("plank") == 2 && interrupted.Stock("wood") == 0, "retry after opening");
 Console.WriteLine("PASS input reservation, route interruption and recovery");
+
+void Sim(World sim, float duration)
+{
+    for (int i = 0; i < duration * 25; i++) sim.Tick(.04f);
+}
+void Put(World sim, Cell cell, string id)
+{
+    Check(sim.Player.Bag.Add(id, 1) && sim.Place(cell, id), "install " + id);
+}
+var town = new World(data);
+Cell saw = new(23, 16), second = new(24, 17), blue = new(22, 19);
+Put(town, bench, "bench"); Put(town, chest, "chest"); Put(town, saw, "saw"); Put(town, second, "chest");
+var carrier = new Worker(door.Center) { Priorities = new[] { 0, 3, 0, 0 } };
+var maker = new Worker(door.Center) { Priorities = new[] { 0, 0, 3, 0 } };
+town.Residents.AddRange(new[] { carrier, maker });
+town.Chests[chest].Add("wood", 10);
+town.Chests[chest].Add("berry", 8);
+town.SetLimit(chest, "bed", 0);
+town.Policies[second].Priority = 3;
+Check(town.Configure(bench, RecipeFor("bed"), 2, false, true), "chain order");
+Check(town.Schedule().Single().Key == saw, "upstream woodshop");
+Sim(town, 55);
+Check(town.Chests[second]["bed"] == 2 && town.Stock("wood") == 4 && town.Stock("woodchip") == 3 && town.Stock("plank") == 2,
+    $"chain balance: beds {town.Stock("bed")} wood {town.Stock("wood")} chips {town.Stock("woodchip")} plank {town.Stock("plank")}");
+Check(!town.Orders.Any(), "fixed order finished");
+Console.WriteLine("PASS specialized hauling, multiple outputs, upstream production and filters");
+
+Check(town.Plan(blue, "bed") && town.Open(blue), "ghost");
+maker.Priorities[3] = 3;
+Sim(town, 12);
+Check(town.At(blue) == "bed" && town.Stock("bed") == 1 && !town.Open(blue), "built");
+Cell manual = new(21, 18);
+town.Player.Bag.Add("wall", 1);
+Check(town.Plan(manual, "wall") && town.Supply(manual) && town.Complete(town.Player, manual) && !town.Open(manual), "manual plan");
+Check(town.Begin(town.Player, blue, "Sleep") && !town.Remove(blue), "sleep reserves");
+town.Cancel(town.Player);
+Check(!town.Locked.Contains(blue), "cancel");
+Console.WriteLine("PASS manual and automated construction, interaction cancellation");
+
+var rest = World.Load(data, w.Save());
+var sleepy = rest.Residents.First();
+sleepy.Fatigue = 99;
+sleepy.Hunger = 99;
+int foodBefore = rest.Food;
+Sim(rest, 15);
+Check(rest.Food < foodBefore && sleepy.Fatigue < 15 && sleepy.Hunger < 50, "eat and sleep");
+Check(sleepy.Id == w.Residents[0].Id && sleepy.Bed == bed && rest.Rooms.Single().Bedroom, "identity and rooms");
+Console.WriteLine("PASS need selection, bed assignment and stable identity");
+
+var transit = new World(data);
+Put(transit, bench, "bench"); Put(transit, chest, "chest");
+transit.Chests[chest].Add("wood", 3);
+transit.Chests[chest].Add("berry", 2);
+transit.SetLimit(chest, "plank", 10);
+transit.Plan(blue, "chair");
+transit.Residents.Add(new(door.Center));
+transit.Configure(bench, plank, 6, true);
+for (int i = 0; i < 200 && transit.Residents[0].Step != Step.Deliver; i++) transit.Tick(.02f);
+Check(transit.Residents[0].Bag["wood"] == 1, "in transit");
+var resume = World.Load(data, transit.Save());
+Check(resume.Stock("wood") == 2 && resume.Residents[0].Bag["wood"] == 1 && resume.Locked.Count == 0 &&
+    resume.Policies[chest].Limits["plank"] == 10 && resume.Plans.ContainsKey(blue), "restore inventory and plan");
+resume.Residents[0].Hunger = 96;
+Sim(resume, 18);
+Check(resume.Stock("plank") == 6 && resume.Stock("wood") == 0 && resume.Food == 1, "resume and eat");
+transit.Residents[0].Hunger = 96;
+transit.Tick(.04f);
+Check(transit.Locked.Count == 0 && transit.Residents[0].Bag["wood"] == 1, "urgent release");
+Sim(transit, 18);
+Check(transit.Stock("plank") == 6 && transit.Food == 1, "resume interrupted task");
+Console.WriteLine("PASS save during delivery, recovery, urgent interruption and conservation");
+
+var cyclic = data with { Recipes = data.Recipes.Append(new Recipe(new() { ["plank"] = 1 }, new() { ["wood"] = 1 }, 1, "bench")).ToArray() };
+var loop = new World(cyclic);
+Put(loop, chest, "chest");
+Put(loop, bench, "bench");
+loop.Configure(bench, plank, 4, true, true);
+Check(!loop.Schedule().Any() && loop.Orders[bench].Status.Contains("Cycle"), "cycle");
+loop.Configure(bench, plank, 4, true, false);
+Check(!loop.Schedule().Any() && loop.Orders[bench].Status.Contains("Missing wood"), "manual dependencies");
+loop.ExtraActions["bench"] = new(){(actor,c)=>new Interaction("Polish",1,()=>true,()=>true,
+    Tools:new(){["stone"]=1},Cost:new(){["wood"]=1},Yield:new(){["plank"]=1})};
+Check(!loop.Begin(loop.Player, bench, "Polish"), "tool required");
+loop.Player.Bag.Add("stone", 1); loop.Player.Bag.Add("wood", 1);
+Check(loop.Begin(loop.Player, bench, "Polish") && !loop.Begin(new Worker(door.Center), bench, "Polish"), "exclusive action");
+loop.Cancel(loop.Player);
+Check(loop.Player.Bag["wood"] == 1 && loop.Begin(loop.Player, bench, "Polish"), "cancel before charge");
+Sim(loop, 2);
+Check(loop.Player.Bag["wood"] == 0 && loop.Player.Bag["plank"] == 1 && !loop.Locked.Any(), "transaction");
+Console.WriteLine("PASS cycle protection, optional planning and interaction costs");
+
+var village = new World(data);
+Cell stove = new(23, 16);
+Put(village, stove, "stove"); Put(village, chest, "chest");
+village.Chests[chest].Add("berry", 10);
+village.Chests[chest].Add("wood", 5);
+village.Gather(village.Player, new(20, 17));
+village.Move(village.Player, new(-.45f, 0));
+for (int y = 17; y <= 19; y++) Put(village, new(20, y), "wall");
+village.Move(village.Player, new(.45f, 0));
+Put(village, new(21, 18), "bed"); Put(village, bed, "bed");
+for (int x = 20; x <= 23; x++)
+    for (int y = 17; y <= 19; y++)
+    {
+        var c = new Cell(x, y);
+        if (y == 18 && x is 21 or 22) continue;
+        if (c == new Cell(20, 17)) continue;
+        if (x == 20) continue;
+        Put(village, c, y == 17 && x is 21 or 22 ? "door" : "wall");
+    }
+Check(village.Beds.Count == 2, "shared bedroom");
+village.Configure(stove, RecipeFor("meal"), 4, true);
+Sim(village, 35);
+Check(village.Residents.Count == 2 && village.Stock("meal") == 4 && village.Stock("berry") == 6 &&
+    village.Stock("wood") == 3, "two residents and mixed inputs");
+var after = World.Load(data, village.Save());
+Check(after.Residents.Select(x => x.Bed).Distinct().Count() == 2, "distinct beds");
+Sim(after, 180);
+Check(after.Eaten >= 2 && after.Residents.All(x => x.Fatigue < 55) && after.Produced > 4, "autonomous daily loop");
+Console.WriteLine("PASS growth, cooking, daily activities and long-running production");
+
+var stone = new World(data);
+Put(stone, bench, "mason"); Put(stone, chest, "chest");
+stone.Chests[chest].Add("stone", 4);
+stone.Residents.Add(new(door.Center));
+stone.Configure(bench, RecipeFor("brick"), 2, false, true);
+for (int i = 0; i < 500 && stone.Stations[bench].Output["block"] == 0; i++) stone.Tick(.04f);
+Check(stone.Stations[bench].Output["block"] == 2, "local outputs");
+stone = World.Load(data, stone.Save());
+Sim(stone, 45);
+Check(stone.Stock("stone") == 0 && stone.Stock("brick") == 2 && stone.Stations[bench].Empty, "stone balance");
+Check(stone.Plan(blue, "brick"), "plan stone wall");
+Sim(stone, 10);
+Check(!stone.Open(blue) && stone.Stock("brick") == 1, "stone construction");
+Console.WriteLine("PASS stone chain, buffer persistence and construction");
+
+var dining = new World(data);
+dining.Gather(dining.Player, new(24, 18));
+dining.Move(dining.Player, new(.4f, .4f));
+for (int x = 21; x <= 24; x++)
+    for (int y = 16; y <= 19; y++)
+        if (x == 21 || x == 24 || y == 16 || y == 19) Put(dining, new(x, y), x == 22 && y == 16 ? "door" : "wall");
+dining.Move(dining.Player, new(-.4f, -.4f));
+Put(dining, new(23, 18), "table"); Put(dining, new(23, 17), "chair"); Put(dining, bed, "stove");
+Check(dining.InRoom(bed, "Dining room") && dining.Rate(bed) > 1, "dining kitchen");
+dining.Move(dining.Player, new(0, -1));
+Put(dining, door, "chest");
+Check(dining.InRoom(door, "Storage room"), "storage role");
+dining.Move(dining.Player, new(0, -1));
+Check(dining.Begin(dining.Player, new(22, 16), "Close") && !dining.Open(new(22, 16)), "close door");
+Check(dining.Begin(dining.Player, new(22, 16), "Open") && dining.Open(new(22, 16)), "open door");
+Console.WriteLine("PASS combined infrastructure roles and door state");
