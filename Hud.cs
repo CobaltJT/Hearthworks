@@ -16,6 +16,9 @@ public partial class Main
         if (tab == "Build") return $"{(planning ? "Plan" : "Place")} {NameOf(selected)}   ·   Right click to recover   ·   Esc to exit";
         if (Mouse.X >= 928) return "C  Craft      B  Build      T  Town      R  Rooms";
         if (world.Plans.TryGetValue(Target, out var plan)) return $"Plan {NameOf(plan.Item)} · click to " + (plan.Ready ? "finish" : "supply");
+        if (tab == "Manage" && section == "Land") return $"{world.Ground(Target)}  {XY(Target)}   {paint}   " + (corner == null ? "Select start" : "Select end");
+        if (world.Fields.TryGetValue(Target, out var field)) return $"{field.Crop}   {world.FarmAction(field)}   stage {world.Stage(field)}";
+        if (world.Natural(Target)) return "Gather " + world.At(Target) + "   ·   Tool " + (world.Data.Resources[world.At(Target)!].Tool ?? "optional");
         var id = world.At(Target);
         if (world.IsStation(id)) return "Click for orders   ·   C to craft nearby";
         if (id != null && !world.Player.Near(Target)) return "Walk closer with WASD";
@@ -45,6 +48,11 @@ public partial class Main
         }
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
+        Box(300, 18, 420, 40, "16292aec");
+        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M   Settlement    L   Land    N   World", 15, Gold);
+        if (Alerts().FirstOrDefault().Text is string alert)
+        { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, "M / Alerts    " + alert, 14); }
+        if (tab == "Manage") { Almanac(); return; }
         TextAt(950, 37, "TRAVEL PACK", 17, Gold);
         TextAt(1170, 37, $"{Bag.Capacity - Bag.Free} / {Bag.Capacity}", 15, Muted);
         int i = 0;
@@ -150,10 +158,10 @@ public partial class Main
         for (int i = 0; i < products.Length; i++)
         {
             int n = i;
-            Button(950 + 156 * (i % 2), 300 + 45 * (i / 2), 152, NameOf(products[i].Product), () => productIndex = n, n == productIndex);
+            Button(950 + 156 * (i % 2), 288 + 31 * (i / 2), 152, NameOf(products[i].Product), () => productIndex = n, n == productIndex, 28);
         }
         Button(950, 460, 150, "Maintain stock", () => maintain = true, maintain);
-        Button(1110, 460, 151, "Make once", () => maintain = false, !maintain);
+        Button(1110, 460, 151, "Make once", () => { maintain = false; demand = false; }, !maintain);
         Button(950, 515, 54, "−5", () => amount = Math.Max(1, amount - 5));
         Button(1010, 515, 45, "−", () => amount = Math.Max(1, amount - 1));
         TextAt(1085, 540, amount.ToString(), 18);
@@ -161,13 +169,14 @@ public partial class Main
         Button(1201, 515, 60, "+5", () => amount = Math.Min(999, amount + 5));
         void Set(int n)
         {
-            Say(world.Configure(context, products[productIndex], n, maintain, automatic)
+            Say(world.Configure(context, products[productIndex], n, maintain, automatic, demand)
                 ? (n == 0 ? "Order cleared" : "Order scheduled") : "Wait until the worker returns");
         }
         Button(950, 575, 180, "Apply order", () => Set(amount), true);
         Button(1140, 575, 121, "Cancel", () => Set(0));
         TextAt(950, 650, world.Orders.TryGetValue(context, out var o) ? Describe(o) : "No active order", 15, Gold);
-        Button(950, 410, 311, "Auto dependencies   " + (automatic ? "ON" : "OFF"), () => automatic = !automatic, automatic, 33);
+        Button(950, 414, 152, "Dependencies", () => automatic = !automatic, automatic, 33);
+        Button(1106, 414, 152, "Per capita", () => { demand = !demand; if (demand) maintain = true; }, demand, 33);
         TextAt(950, 675, o?.Status ?? "", 14, Muted);
         var station = world.Stations[context];
         TextAt(950, 701, "In   " + Stacks(station.Input), 14);
@@ -175,7 +184,7 @@ public partial class Main
         Button(950, 743, 311, "Recover one station stack", () => { if (!world.Unload(context)) Say("Station busy, empty or pack full"); });
     }
     string Describe(Order o) => NameOf(o.Recipe.Product) + (o.Maintain ?
-        $"   keep {o.Target}  ·  stored {world.Stock(o.Recipe.Product)}" : $"   make {o.Remaining} more");
+        $"   keep {world.Goal(o)}  ·  stored {world.Stock(o.Recipe.Product)}" : $"   make {o.Remaining} more");
 
     string Stacks(Inventory b) => string.Join(" ", b.Items.Select(p => $"{p.Value} {p.Key}"));
     static string XY(Cell c) => $"{c.X},{c.Y}";

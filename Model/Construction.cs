@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Hearth;
 
 public record Item(string Name, string? Layer = null, bool Walkable = false);
-public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, float SleepSeconds = 5, int FoodPerResident = 2)
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
 }
@@ -28,8 +28,10 @@ public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
     public bool Advance(World world, Actor actor, float dt)
     {
         if (Remaining <= 0 || !Valid(world, actor)) return false;
-        Remaining -= dt;
+        float tool = world.Data.Items[recipe.Product].Layer != null ? world.Bonus(actor, "building") : 0;
+        Remaining -= dt * (world.Speed(actor, Role.Craft) + tool);
         if (Remaining > 0) return false;
+        world.Train(actor, Role.Craft);
         foreach (var (id, n) in recipe.Input) (buffer?.Input ?? actor.Bag).Remove(id, n);
         foreach (var (id, n) in recipe.Output) (buffer?.Output ?? actor.Bag).Add(id, n);
         return true;
@@ -45,13 +47,15 @@ public partial class World
     public void Start(Recipe r, Cell? station)
     {
         var job = new Craft(r, station);
-        if (!Uses.ContainsKey(Player) && Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
+        if ((job.Station == null || Access(Player, job.Station.Value)) && !Uses.ContainsKey(Player) && Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
     }
     public void Tick(float dt)
     {
+        using var sample = Metrics.Tick.Measure();
         if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt))) Current = null;
         foreach (var a in Uses.Keys.ToArray()) AdvanceUse(a, dt);
         Work(dt);
+        Regenerate();
     }
     partial void Work(float dt);
     partial void Changed();
@@ -64,15 +68,16 @@ public partial class World
     }
     bool FreeSite(Cell c, string id)
     {
+        if (Ground(c) == "water" || Fields.ContainsKey(c)) return false;
         var item = Data.Items[id];
-        if (item.Layer == "floor") return !Floors.Contains(c) && At(c) is not ("tree" or "rock" or "bush");
+        if (item.Layer == "floor") return !Floors.Contains(c) && !Natural(c);
         return item.Layer != null && At(c) == null && (item.Walkable ||
             (!Touches(Player.Position, c) && !Residents.Any(a => Touches(a.Position, c))));
     }
     public bool Place(Cell c, string id)
     {
         if (!CanPlace(c, id)) return false;
-        return Install(c, id, Player.Bag);
+        Train(Player, Role.Build); return Install(c, id, Player.Bag);
     }
     bool Install(Cell c, string id, Inventory bag)
     {
@@ -86,13 +91,14 @@ public partial class World
     }
     public bool Remove(Cell c)
     {
-        if (Current?.Station == c) return false;
+        if (!Access(Player, c) || Current?.Station == c) return false;
         if (Stations.TryGetValue(c, out var station) && !station.Empty) return false;
-        if (!Player.Near(c) || Locked.Contains(c) || At(c) is "tree" or "rock" or "bush" ||
+        if (!Player.Near(c) || Locked.Contains(c) || Natural(c) ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
         var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
         if (id == null || !Player.Bag.Add(id, 1)) return false;
         if (!Objects.Remove(c)) Floors.Remove(c);
+        Owners.Remove(c); Unclaimed.Remove(c);
         Chests.Remove(c);
         Policies.Remove(c); Stations.Remove(c);
         Closed.Remove(c);

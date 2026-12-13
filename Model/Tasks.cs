@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Hearth;
 
-public enum Step { Idle, Gather, Collect, Craft, Deliver, Pickup, Build }
+public enum Step { Idle, Gather, Collect, Craft, Deliver, Pickup, Build, Farm }
 
 public partial class Worker
 {
@@ -13,9 +13,10 @@ public partial class Worker
     public Cell Target, Store;
     public Cell? Waypoint;
     public Job? Job;
-    public int[] Priorities = { 2, 2, 2, 2 };
+    public int[] Priorities = { 2, 2, 2, 2, 2 };
     public Craft? Action;
-    public float Retry;
+    public float Retry, Delay, Score;
+    public int Priority(Role role) => (int)role < Priorities.Length ? Priorities[(int)role] : 0;
 }
 
 public partial class World
@@ -25,6 +26,7 @@ public partial class World
     // Return the first step to an open tile beside the interaction target.
     public Cell? Route(Cell from, Cell target)
     {
+        using var sample = Metrics.Navigate.Measure();
         var queue = new Queue<Cell>();
         var first = new Dictionary<Cell, Cell> { { from, from } };
         queue.Enqueue(from);
@@ -87,24 +89,32 @@ public partial class World
     void Assign(Worker w)
     {
         var here = Cell.At(w.Position);
+        using var sample = Metrics.Assign.Measure();
         bool cargo = w.Bag.Items.Count > 0;
         var candidates = cargo ? w.Bag.Items.SelectMany(p => ToStorage(here, p.Key, p.Value, Step.Deliver)) : Jobs();
-        float Score(Job j) => w.Priorities[(int)j.Role] * 50 + j.Bonus -
+        float Score(Job j) => w.Priority(j.Role) * 50 + (j.Role == w.Stats.Favorite ? 9 : 0) + Speed(w, j.Role) * 10 + j.Bonus -
             Vector2.Distance(w.Position, j.From.Center) - Vector2.Distance(j.From.Center, j.To.Center);
-        w.Reason = "Idle";
-        foreach (var j in candidates.Where(j => cargo || w.Priorities[(int)j.Role] > 0).OrderByDescending(Score))
+        w.Reason = "Idle"; w.Failure = ""; w.Score = 0;
+        foreach (var j in candidates.Where(j => !Locked.Contains(j.To) && (cargo || (!Locked.Contains(j.From) && w.Priority(j.Role) > 0))).OrderByDescending(Score))
         {
+            if ((Chests.ContainsKey(j.From) && !cargo && !Shared(j.From)) ||
+                (j.Kind == Step.Craft && !Access(w, j.From))) continue;
+            if (!cargo && (Vector2.Distance(w.Position, j.From.Center) + Vector2.Distance(j.From.Center, j.To.Center) > TravelLimit))
+            { w.Failure = "Trip exceeds distance limit"; continue; }
             if (Locked.Contains(j.To) || Current?.Station == j.To ||
                 (!cargo && (Locked.Contains(j.From) || Current?.Station == j.From))) continue;
             if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
             { w.Failure = "No route to " + j.Item; continue; }
+            if (j.Kind == Step.Gather && Data.Resources[At(j.From)!].Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
+            w.Score = Score(j);
+            w.Delay = j.Kind is Step.Farm or Step.Build or Step.Gather ? .5f : 0;
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
             w.Store = j.To;
             Locked.Add(w.Store);
             Locked.Add(w.Target);
             w.Step = j.Kind;
-            w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priorities[(int)j.Role];
+            w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priority(j.Role);
             w.Failure = "";
             if (j.Recipe != null && j.Kind == Step.Craft) w.Action = new(j.Recipe, j.From, Stations[j.From]);
             return;
@@ -132,9 +142,17 @@ public partial class World
             BusySeconds += dt;
             var j = w.Job!;
             var goal = w.Step == Step.Deliver ? j.To : j.From;
-            if (!Arrived(w, goal, dt * w.Efficiency)) continue;
+            if (!Arrived(w, goal, dt * w.Efficiency * Speed(w, Role.Haul))) continue;
+            if (w.Delay > 0)
+            {
+                float rate = Speed(w, j.Role);
+                if (j.Kind == Step.Gather) rate += Bonus(w, j.Item == "stone" ? "mining" : "logging");
+                w.Delay -= dt * rate * w.Efficiency;
+                if (w.Delay > 0) continue;
+            }
             switch (w.Step)
             {
+                case Step.Farm: if (Tend(w, j.From)) Release(w); else Fail(w, "Farm changed"); break;
                 case Step.Gather:
                     if (Gather(w, j.From)) w.Step = Step.Deliver;
                     else Fail(w, "Harvest failed");
@@ -147,8 +165,8 @@ public partial class World
                     break;
                 case Step.Deliver:
                     Inventory destination = Chests.TryGetValue(j.To, out var chest) ? chest :
-                        Plans.TryGetValue(j.To, out var plan) ? plan.Materials : Stations[j.To].Input;
-                    if (w.Bag.Transfer(destination, j.Item, j.Count)) Release(w);
+                        Fields.TryGetValue(j.To, out var plot) ? plot.Supply : Plans.TryGetValue(j.To, out var plan) ? plan.Materials : Stations[j.To].Input;
+                    if (w.Bag.Transfer(destination, j.Item, j.Count)) { Train(w, Role.Haul); Release(w); }
                     else Fail(w, "Delivery blocked");
                     break;
                 case Step.Craft:

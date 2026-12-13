@@ -15,7 +15,7 @@ public class Station
     public Inventory Input = new(64), Output = new(64);
     public bool Empty => Input.Items.Count + Output.Items.Count == 0;
 }
-public enum Role { Gather, Haul, Craft, Build }
+public enum Role { Gather, Haul, Craft, Build, Farm }
 public record Job(Step Kind, Role Role, Cell From, Cell To, string Item, int Count, Recipe? Recipe = null, int Bonus = 0);
 
 public partial class World
@@ -26,19 +26,19 @@ public partial class World
     public int RoomFor(Cell c, string id) => Policies[c].Room(Chests[c], id);
     public bool SetLimit(Cell c, string id, int limit)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
+        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
         Policies[c].Limits[id] = limit; return true;
     }
 
     public bool Transfer(Cell c, string id, bool deposit, int n)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
+        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
         return deposit ? RoomFor(c, id) >= n && Player.Bag.Transfer(chest, id, n) : chest.Transfer(Player.Bag, id, n);
     }
 
     public bool Unload(Cell c)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
+        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
         foreach (var bag in new[] { station.Output, station.Input })
             foreach (var (id, n) in bag.Items.ToArray())
                 if (bag.Transfer(Player.Bag, id, System.Math.Min(n, Player.Bag.Free))) return true;
@@ -49,6 +49,7 @@ public partial class World
     {
         foreach (var c in Chests.Keys)
         {
+            if (Locked.Contains(c) || !Shared(c)) continue;
             int amount = System.Math.Min(RoomFor(c, item), count);
             if (amount < 1 || (kind == Step.Gather && amount < count)) continue;
             yield return new(kind, kind == Step.Gather ? Role.Gather : Role.Haul, source, c, item, amount,
@@ -78,12 +79,14 @@ public partial class World
                         yield return new(Step.Collect, Role.Haul, c, site, id, take, r);
                 }
         }
-        foreach (var c in Gathering.ToArray())
-        {
-            if (At(c) is not ("tree" or "rock" or "bush")) { Gathering.Remove(c); continue; }
-            string id = At(c) == "tree" ? "wood" : At(c) == "rock" ? "stone" : "berry";
-            foreach (var j in ToStorage(c, id, 8, Step.Gather)) yield return j;
-        }
+        // Skip the resource × chest scan when every receiving endpoint is reserved or full.
+        if (Chests.Any(pair => Shared(pair.Key) && !Locked.Contains(pair.Key) && pair.Value.Free >= 8))
+            foreach (var c in HarvestSites().Distinct())
+            {
+                var r = Data.Resources[At(c)!];
+                foreach (var j in ToStorage(c, r.Item, r.Count, Step.Gather)) yield return j;
+            }
+        foreach (var j in FarmJobs()) yield return j;
         foreach (var j in BuildingJobs()) yield return j;
     }
 }

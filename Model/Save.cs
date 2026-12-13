@@ -20,19 +20,28 @@ public partial class World
             return result;
         }
     }
-    record Person(Guid Id, Vector2 Position, Pack Bag, float Hunger, float Fatigue, Cell? Bed, int[] Priorities);
+    record Person(Guid Id, Vector2 Position, Pack Bag, float Hunger, float Fatigue, Cell? Bed, int[] Priorities, Profile? Stats = null);
     record Structure(Cell Site, string Id, Pack? Storage, Policy? Rules, Pack? Input, Pack? Output);
-    record Pending(Cell Site, string Product, int Target, int Remaining, bool Maintain, bool Auto);
+    record Pending(Cell Site, string Product, int Target, int Remaining, bool Maintain, bool Auto, bool Demand = false);
     record Drawing(Cell Site, string Item, Pack Materials);
+    record BedOfSoil(Cell Site, Plot Plot, Pack Supply);
+    record Region(int? Seed, KeyValuePair<Cell, string>[] Ground, KeyValuePair<Cell, ReturnSite>[] Depleted,
+        List<Grove> Groves, BedOfSoil[] Fields, Cell[] Unclaimed, KeyValuePair<Cell, Guid>[] Owners,
+        Dictionary<string, int> Reserve, Dictionary<string, int> Consumed, HashSet<string> Restricted, int TravelLimit);
+
+    Region RegionState() => new(Seed, Landscape.ToArray(), Depleted.ToArray(), Groves,
+        Fields.Select(p => new BedOfSoil(p.Key, p.Value, Pack.Capture(p.Value.Supply))).ToArray(),
+        Unclaimed.ToArray(), Owners.ToArray(), Reserve, Consumed, Restricted, TravelLimit);
+
     record Snapshot(int Version, Structure[] Objects, Cell[] Floors, Cell[] Closed, Cell[] Gathering,
         Person Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
-        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten);
+        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null);
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
 
     public string Save()
     {
         Person Capture(Actor a) => new((a as Worker)?.Id ?? Guid.Empty, a.Position, Pack.Capture(a.Bag),
-            a.Hunger, a.Fatigue, (a as Worker)?.Bed, (a as Worker)?.Priorities ?? Array.Empty<int>());
+            a.Hunger, a.Fatigue, (a as Worker)?.Bed, (a as Worker)?.Priorities ?? Array.Empty<int>(), a.Stats);
         var structures = Objects.Select(pair =>
         {
             Cell c = pair.Key;
@@ -41,17 +50,17 @@ public partial class World
                 Policies.GetValueOrDefault(c), s == null ? null : Pack.Capture(s.Input), s == null ? null : Pack.Capture(s.Output));
         }).ToArray();
         var orders = Orders.Select(p => new Pending(p.Key, p.Value.Recipe.Product, p.Value.Target,
-            p.Value.Remaining, p.Value.Maintain, p.Value.Auto)).ToArray();
+            p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
         var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
-        return JsonSerializer.Serialize(new Snapshot(1, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
-            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten), Options);
+        return JsonSerializer.Serialize(new Snapshot(2, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
+            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState()), Options);
     }
 
     // Only durable state survives. Carried goods are returned by the normal recovery job.
     public static World Load(Catalog catalog, string json)
     {
         var save = JsonSerializer.Deserialize<Snapshot>(json, Options);
-        if (save?.Version != 1) throw new InvalidDataException("Unsupported save version");
+        if (save?.Version is not (1 or 2)) throw new InvalidDataException("Unsupported save version");
         var w = new World(catalog)
         {
             Floors = new(save.Floors),
@@ -72,15 +81,26 @@ public partial class World
             if (obj.Input != null) w.Stations[c] = new() { Input = obj.Input.Restore(), Output = obj.Output!.Restore() };
         }
         var p = save.Player;
-        w.Player = new(p.Position) { Bag = p.Bag.Restore(), Hunger = p.Hunger, Fatigue = p.Fatigue };
+        w.Player = new(p.Position) { Bag = p.Bag.Restore(), Hunger = p.Hunger, Fatigue = p.Fatigue, Stats = p.Stats ?? new() };
         foreach (var a in save.Residents)
-            w.Residents.Add(new(a.Position) { Id = a.Id, Bag = a.Bag.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Bed = a.Bed, Priorities = a.Priorities });
+            w.Residents.Add(new(a.Position) { Id = a.Id, Bag = a.Bag.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Bed = a.Bed, Stats = a.Stats ?? new() { Name = "Settler " + (w.Residents.Count + 1) }, Priorities = a.Priorities.Length == 4 ? a.Priorities.Append(2).ToArray() : a.Priorities });
         foreach (var o in save.Orders)
         {
             var r = catalog.Recipes.Single(r => r.Product == o.Product && r.Station == w.At(o.Site));
-            w.Orders[o.Site] = new(r, o.Target, o.Maintain, o.Auto) { Remaining = o.Remaining };
+            w.Orders[o.Site] = new(r, o.Target, o.Maintain, o.Auto) { ByDemand = o.Demand, Remaining = o.Remaining };
         }
         foreach (var b in save.Plans) w.Plans[b.Site] = new(b.Item) { Materials = b.Materials.Restore() };
+        if (save.Region is Region region)
+        {
+            w.Seed = region.Seed; w.Landscape = new(region.Ground); w.Depleted = new(region.Depleted);
+            w.Groves = region.Groves; w.Unclaimed = new(region.Unclaimed); w.Owners = new(region.Owners);
+            w.Reserve = region.Reserve; w.Consumed = region.Consumed; w.Restricted = region.Restricted; w.TravelLimit = region.TravelLimit;
+            foreach (var bed in region.Fields)
+            {
+                bed.Plot.Supply = bed.Supply.Restore();
+                w.Fields[bed.Site] = bed.Plot;
+            }
+        }
         w.Changed();
         w.arrival = save.Arrival;
         return w;

@@ -17,11 +17,12 @@ public partial class Worker
 
 public partial class World
 {
-    public int Food => Stock("meal") + Stock("berry");
+    public int Food => Foods.Sum(Stock);
     bool PersonalTime(Worker w, float dt)
     {
         w.Hunger = Math.Min(100, w.Hunger + dt * .65f);
-        w.Fatigue = Math.Min(100, w.Fatigue + dt * .45f);
+        w.Fatigue = Math.Min(100, w.Fatigue + dt * .45f / (1 + .08f * (w.Stats.Endurance - 1)));
+        AdjustComfort(w, dt);
         w.CheckNeeds -= dt;
         if (Uses.ContainsKey(w)) return true;
         if (w.Personal is Cell goal)
@@ -50,14 +51,28 @@ public partial class World
         {
             foreach (var c in Chests.Keys.OrderBy(c => Vector2.DistanceSquared(c.Center, w.Position)))
             {
-                var food = Chests[c]["meal"] > 0 ? "meal" : "berry";
-                if (Chests[c][food] == 0 || !Available(c)) continue;
+                var food = Foods.FirstOrDefault(f => Allowed(w, c, f));
+                if (food == null || !Available(c)) continue;
                 w.Personal = c; w.Activity = "Eat " + food; break;
             }
         }
         if (w.Personal == null && w.Fatigue >= (urgent ? 85 : 55) && w.Bed is Cell bed && Available(bed))
         {
             w.Personal = bed; w.Activity = "Sleep";
+        }
+        if (!urgent && w.Personal == null)
+        {
+            foreach (var id in new[] { "shirt", "soap" })
+            {
+                if ((id == "shirt" ? w.Stats.Clothing : w.Stats.Household) > 35) continue;
+                foreach (var c in Chests.Keys)
+                    if (Allowed(w, c, id) && Available(c)) { w.Personal = c; w.Activity = "Use " + id; break; }
+                if (w.Personal != null) break;
+            }
+            if (w.Personal == null && Elapsed - w.Stats.LastRest > 60)
+                foreach (var room in Rooms.Where(r => r.Roles.Contains("Common room") || r.Roles.Contains("Dining room")))
+                    foreach (var (site, id) in room.Contents)
+                        if (id == "chair" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
         }
         if (w.Personal == null)
         {

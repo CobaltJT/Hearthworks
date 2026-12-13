@@ -15,7 +15,19 @@ public partial class Main
                 V p = Pos(c);
                 if (p.X < -24 || p.Y < -24 || p.X > 954 || p.Y > 825) continue;
                 int seed = (x * 71 + y * 137 + x * y * 3) % 37;
-                Box(p.X - 22, p.Y - 22, 45, 45, seed % 3 == 0 ? "87ae70" : "8bb174");
+                Box(p.X - 22, p.Y - 22, 45, 45, world.Ground(c) switch { "water" => "498999", "soil" => "af8859", "rocky" => "9d9f89", "forest" => "659359", _ => seed % 3 == 0 ? "87ae70" : "8bb174" });
+                if (world.Ground(c) == "water") { Box(p.X - 10, p.Y + seed % 9, 19, 2, "89bfbd"); continue; }
+                if (world.Fields.TryGetValue(c, out var plot))
+                {
+                    Box(p.X - 21, p.Y - 21, 42, 42, plot.Prepared ? "765134" : "98683d");
+                    int size = world.Stage(plot);
+                    for (int k = -1; k <= 1; k++)
+                    {
+                        Box(p.X - 18, p.Y + k * 12, 36, 3, "553a26");
+                        if (size > 0) for (int j = -1; j <= 1; j++) DrawCircle(p + new V(j * 11, k * 12), size + 1, Ink(size == world.Data.Crops[plot.Crop].Stages ? "ffc558" : "9ccf65"));
+                    }
+                    continue;
+                }
                 if (seed % 3 != 0)
                 {
                     V q = p + new V(seed % 23 - 11, seed % 17 - 8);
@@ -37,6 +49,10 @@ public partial class Main
             switch (id)
             {
                 case "bush": Dot(0, 0, 16, "356243"); Dot(-6, -3, 4, "ef5961"); Dot(6, 4, 4, "dd3542"); break;
+                case "lamp": Rect(-3, -8, 6, 24, "57432a"); Dot(0, -8, 13, "f4bb55"); Dot(0, -8, 7, "fff8c0"); break;
+                case "cabinet": Rect(-18, -19, 36, 38, "663e2a"); Rect(-15, -16, 30, 30, "ad7749"); Rect(-1, -16, 2, 30, "693e25"); break;
+                case "oak": Dot(0, -8, 26, "194735"); goto case "tree";
+                case "vein": Dot(0, 0, 21, "eeb754"); goto case "rock";
                 case "tree":
                     Rect(-5, -6, 10, 24, "644734");
                     Dot(0, -7, 22, "295849"); Dot(-10, -11, 14, "357454");
@@ -115,6 +131,24 @@ public partial class Main
         }
         foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
         Person(new(464, 400), "ffb649");
+        if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
+        if (debug || tab == "Manage" && section is "Land" or "Groves")
+        {
+            void Outline(Cell a, Cell b, string color)
+            {
+                V top = Pos(new Cell(System.Math.Min(a.X, b.X), System.Math.Min(a.Y, b.Y))) - new V(22, 22);
+                DrawRect(new(top, new V((System.Math.Abs(a.X - b.X) + 1) * Tile, (System.Math.Abs(a.Y - b.Y) + 1) * Tile)), Ink(color), false, 2);
+            }
+            foreach (var g in world.Groves) Outline(g.A, g.B, g.Enabled ? "e3f0aa" : "9b8176");
+            if (corner is Cell first && tab == "Manage" && section == "Land") Outline(first, Target, "ffffff");
+        }
+        if (pin is Cell waypoint)
+        {
+            var dest = follow == null ? Pos(waypoint) : Origin + Screen(follow.Position);
+            var mark = dest.Clamp(new V(24, 118), new V(900, 708));
+            DrawCircle(mark, 20, Ink("fff0a7"), false, 3);
+            DrawLine(mark, mark + (dest - mark).Normalized() * 24, Ink("fff0a7"), 4);
+        }
         if (Mouse.X < 928)
         {
             var p = Pos(Target);

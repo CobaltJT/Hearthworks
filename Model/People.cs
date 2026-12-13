@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Hearth;
+
+public record Gear(string Slot, float Bonus);
+public record Rules(float DaySeconds, float Practice, int AttributeMax);
+public class Profile
+{
+    public int Strength = 1, Dexterity = 1, Endurance = 1;
+    public float[] Skills = new float[5];
+    public Role? Favorite;
+    public Dictionary<string, string> Equipped = new();
+    public float Comfort = 50, Clothing = 100, Household = 100;
+    public float LastRest, LastMeal;
+    public string Name = "Founder";
+}
+
+public partial class World
+{
+    public HashSet<Cell> Unclaimed = new();
+    public void Train(Actor a, Role role) => a.Stats.Skills[(int)role] = Math.Min(10, a.Stats.Skills[(int)role] + Data.Rules.Practice);
+    public float Bonus(Actor a, string slot) => a.Stats.Equipped.TryGetValue(slot, out var id) ? Data.Gear[id].Bonus : 0;
+    public float Speed(Actor a, Role role)
+    {
+        var s = a.Stats;
+        float skill = s.Skills[(int)role] * .04f;
+        float attribute = ((role is Role.Haul or Role.Gather ? s.Strength : s.Dexterity) - 1) * .04f;
+        return 1 + skill + attribute + (s.Comfort - 50) * .002f + Bonus(a, "clothing") + (role == Role.Build ? Bonus(a, "building") : 0);
+    }
+    public bool Equip(Actor a, string id)
+    {
+        if (!Data.Gear.TryGetValue(id, out var gear) || a is Worker w && (w.Step != Step.Idle || !Player.Near(Cell.At(w.Position)))) return false;
+        var slots = a.Stats.Equipped;
+        var old = slots.GetValueOrDefault(gear.Slot);
+        if (old == id)
+        {
+            int reduce = gear.Slot == "carrying" ? (int)gear.Bonus : 0;
+            if (a.Bag.Free < reduce + (a == Player ? 1 : 0) || Player.Bag.Free < 1 || !Player.Bag.Add(id, 1)) return false;
+            slots.Remove(gear.Slot); a.Bag.Capacity -= reduce;
+            return true;
+        }
+        if (!Player.Bag.Remove(id, 1)) return false;
+        if (old != null) Player.Bag.Add(old, 1);
+        slots[gear.Slot] = id;
+        if (gear.Slot == "carrying") a.Bag.Capacity += (int)gear.Bonus;
+        return true;
+    }
+    Worker Recruit(Cell spawn, Cell bed)
+    {
+        int n = Residents.Count;
+        var random = new Random(unchecked((Seed ?? 1) + n * 113));
+        int Roll() => random.Next(1, Data.Rules.AttributeMax + 1);
+        var w = new Worker(spawn.Center) { Bed = bed };
+        w.Stats = new()
+        {
+            Name = new[] { "Ada", "Finn", "Ivo", "Luz", "Noa", "Rue" }[n % 6] + " " + (n + 1),
+            Strength = Roll(),
+            Dexterity = Roll(),
+            Endurance = Roll(),
+            Favorite = (Role)(n % 5)
+        };
+        w.Stats.Skills[n % 5] = 1 + random.Next(3);
+        return w;
+    }
+}

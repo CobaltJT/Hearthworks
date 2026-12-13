@@ -28,6 +28,7 @@ public partial class World
 
     partial void Changed()
     {
+        using var sample = Metrics.Detect.Measure();
         Rooms = new RoomDetector(this).Detect();
         Beds.Clear();
         foreach (var room in Rooms.Where(r => r.Bedroom))
@@ -60,7 +61,7 @@ public partial class World
             var spawn = room.Cells.Concat(room.Cells.SelectMany(c => c.Neighbors())).Where(Open)
                 .OrderBy(c => Vector2.DistanceSquared(c.Center, bed.Center)).Cast<Cell?>().FirstOrDefault();
             if (spawn.HasValue)
-                Residents.Add(new(spawn.Value.Center) { Bed = bed });
+                Residents.Add(Recruit(spawn.Value, bed));
             arrival = 0;
         }
         RunTasks(dt);

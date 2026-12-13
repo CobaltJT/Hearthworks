@@ -68,6 +68,37 @@ func run():
         await process_frame
         await process_frame
         print("PASS save, load, town, blueprint and station menus")
+        key(KEY_L)
+        await process_frame
+        await process_frame
+        click(1020, 525)
+        click(420, 312)
+        click(420, 312)
+        await process_frame
+        await process_frame
+        key(KEY_ESCAPE)
+        click(420, 312)
+        key(KEY_L)
+        await process_frame
+        await process_frame
+        click(1000, 685)
+        click(244, 268)
+        click(244, 444)
+        key(KEY_F5)
+        var snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
+        if snapshot.Region.Fields.size() != 1 or not snapshot.Region.Fields[0].Plot.Prepared:
+            return fail("Designate and till field")
+        if snapshot.Region.Groves.size() != 1:
+            return fail("Mark grove")
+        key(KEY_F9)
+        key(KEY_M)
+        for i in range(12):
+            await process_frame
+            await process_frame
+            click(975+105*(i%3), 70+45*floori(i/3.0))
+        await process_frame
+        await process_frame
+        print("PASS farm, grove, regional save and management tabs")
     quit()
 
 func fail(reason):

@@ -9,6 +9,7 @@ static void Check(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 var data = Catalog.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "catalog.json")));
+if (args.Contains("--benchmark")) { Benchmark.Run(data); return; }
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -319,3 +320,134 @@ dining.Move(dining.Player, new(0, -1));
 Check(dining.Begin(dining.Player, new(22, 16), "Close") && !dining.Open(new(22, 16)), "close door");
 Check(dining.Begin(dining.Player, new(22, 16), "Open") && dining.Open(new(22, 16)), "open door");
 Console.WriteLine("PASS combined infrastructure roles and door state");
+
+var map = World.Generate(data, 92);
+var same = World.Generate(data, 92);
+var other = World.Generate(data, 93);
+Check(map.Save() == same.Save() && !map.Landscape.SequenceEqual(other.Landscape), "reproducible map");
+Check(map.Landscape.Values.Distinct().Count() == 4 && map.Open(door), "biomes and spawn");
+var lake = map.Landscape.First(x => x.Value == "water").Key;
+Check(!map.Open(lake) && !map.Designate(lake, "greens"), "water");
+var twig = new Cell(20, 17);
+Check(map.Gather(map.Player, twig) && map.Gather(map.Player, new(24, 18)), "deplete");
+Sim(map, 50);
+map = World.Load(data, map.Save());
+Check(map.Seed == 92 && map.At(twig) == null && map.Ground(lake) == "water", "terrain restore");
+Sim(map, 70);
+Check(map.At(twig) == "tree" && map.At(new(24, 18)) == null, "regeneration rules");
+Put(map, chest, "chest");
+map.Groves.Add(new(twig, twig, "tree", true, 1));
+map.Residents.Add(new(door.Center));
+Sim(map, 8);
+Check(map.At(twig) == "tree", "preservation");
+map.Groves[0] = map.Groves[0] with { Preserve = 0 };
+Sim(map, 14);
+Check(map.Stock("wood") == 8 && map.Residents[0].Stats.Skills[(int)Role.Gather] > 0, "zone yield and practice");
+Console.WriteLine("PASS seed, terrain, finite deposits, regeneration and harvesting rules");
+
+var farm = World.Generate(data, 18);
+Cell field = new(21, 15);
+Check(farm.Designate(field, "wheat") && farm.Tend(farm.Player, field) && !farm.Tend(farm.Player, field), "prepared requires seed");
+farm.Player.Bag.Add("grain", 1);
+Check(farm.Tend(farm.Player, field) && farm.Player.Bag["grain"] == 0, "seed spent");
+Sim(farm, 20);
+farm = World.Load(data, farm.Save());
+Check(farm.Stage(farm.Fields[field]) == 2 && !farm.Tend(farm.Player, field), "save growing crop");
+Sim(farm, 26);
+Check(farm.Tend(farm.Player, field) && farm.Player.Bag["wheat"] == 5 && farm.Player.Bag["grain"] == 2, "manual harvest");
+Put(farm, chest, "chest"); Put(farm, stove, "stove");
+farm.Transfer(chest, "grain", true, 1);
+farm.Residents.Add(new(door.Center));
+var baker = farm.Residents.Single();
+farm.Configure(stove, RecipeFor("bread"), 2, true, true, true);
+Sim(farm, 90);
+Check(farm.Stock("bread") >= 3 && farm.Fields[field].Sown != null && baker.Stats.Skills[4] > 0,
+    $"food loop {farm.Stock("bread")} {farm.Stock("wheat")} {baker.Step} {farm.Orders[stove].Status}");
+Check(farm.Goal(farm.Orders[stove]) == 4, "per capita");
+farm.Residents.Add(new(door.Center));
+Check(farm.Goal(farm.Orders[stove]) == 6, "demand grows");
+Console.WriteLine("PASS real seed inventory, resumed growth, automated replanting and bread demand");
+
+var economy = new World(data);
+Put(economy, chest, "chest");
+economy.Chests[chest].Add("berry", 3);
+var consumer = new Worker(door.Center) { Hunger = 90 };
+economy.Residents.Add(consumer);
+Check(economy.AssignOwner(chest, consumer.Id) && economy.Food == 0 && !economy.Transfer(chest, "berry", false, 1), "private stock");
+Check(!economy.Begin(economy.Player, chest, "Take berry"), "interaction access");
+Check(economy.AssignOwner(chest, null), "restore shared");
+economy.Reserve["berry"] = 3;
+Check(!economy.Begin(consumer, chest, "Eat berry"), "reserve");
+economy.Reserve["berry"] = 2;
+economy.Restricted.Add("berry");
+Check(!economy.Begin(consumer, chest, "Eat berry"), "restricted use");
+economy.Restricted.Clear();
+Sim(economy, 6);
+Check(economy.Food == 2 && economy.Consumed["berry"] == 1, "consumption");
+consumer.Stats.Clothing = 0; consumer.Stats.Household = 0;
+economy.Chests[chest].Add("shirt", 1); economy.Chests[chest].Add("soap", 1);
+Sim(economy, 15);
+Check(consumer.Stats.Clothing > 85 && consumer.Stats.Household > 85 && economy.Stock("soap") == 0, "household goods");
+economy.AssignOwner(chest, consumer.Id);
+economy = World.Load(data, economy.Save());
+Check(economy.Owners[chest] == consumer.Id && economy.Reserve["berry"] == 2 && economy.Consumed["soap"] == 1, "economy save");
+Console.WriteLine("PASS personal and shared stock, distribution rules and household consumption");
+
+var tools = World.Generate(data, 51);
+var oak = new Cell(17, 14);
+tools.Player.Position = new Cell(18, 14).Center;
+Check(!tools.Gather(tools.Player, oak), "tool gate");
+tools.Player.Bag.Add("axe", 1); tools.Player.Bag.Add("pack", 1);
+Check(tools.Equip(tools.Player, "axe") && tools.Equip(tools.Player, "pack") && tools.Gather(tools.Player, oak), "equipment");
+tools = World.Load(data, tools.Save());
+Check(tools.Player.Bag.Capacity == 220 && tools.Player.Bag["wood"] == 16 && tools.Player.Bag["pack"] == 0 &&
+    tools.Equip(tools.Player, "pack") && tools.Player.Bag.Capacity == 160 && tools.Player.Bag["pack"] == 1, "equipment balance");
+var legacy = System.Text.Json.Nodes.JsonNode.Parse(tools.Save())!.AsObject();
+legacy["Version"] = 1; legacy.Remove("Region"); legacy["Player"]!.AsObject().Remove("Stats");
+var migrated = World.Load(data, legacy.ToJsonString());
+Check(migrated.Seed == null && migrated.Player.Bag["wood"] == 16 && migrated.Fields.Count == 0, "v1 migration");
+Console.WriteLine("PASS tool gates, equipment conservation and v1 migration");
+
+var renewable = World.Generate(data, 123);
+Put(renewable, chest, "chest");
+renewable.Chests[chest].Add("pip", 1);
+renewable.Designate(field, "greens");
+renewable.Residents.Add(new(door.Center));
+Sim(renewable, 420);
+Check(renewable.Eaten >= 4 && renewable.Stock("greens") >= 10 && renewable.Chests[chest].Free > 65, "renewable food");
+Check(renewable.Residents[0].Stats.Skills[4] > 1, "farm specialization");
+Console.WriteLine("PASS renewable vegetables over multiple days without storage overflow");
+
+var lounge = new World(data);
+lounge.Move(lounge.Player, new(.4f, .4f));
+lounge.Gather(lounge.Player, new(24, 18));
+for (int x = 21; x <= 24; x++)
+    for (int y = 16; y <= 19; y++)
+        if (x == 21 || x == 24 || y == 16 || y == 19) Put(lounge, new(x, y), x == 22 && y == 16 ? "door" : "wall");
+lounge.Move(lounge.Player, new(-.4f, -.4f));
+Put(lounge, bed, "bed");
+var modest = lounge.Evaluate(lounge.Rooms.Single());
+Put(lounge, new(23, 18), "lamp"); Put(lounge, new(23, 17), "chair");
+var improved = lounge.Evaluate(lounge.Rooms.Single());
+Check(improved.Value > modest.Value && lounge.InRoom(bed, "Common room"), "quality improves");
+lounge.Residents.Add(new(door.Center) { Bed = bed });
+Sim(lounge, 68);
+Check(lounge.Residents.Single().Stats.LastRest > 0, "resident uses common room");
+Console.WriteLine("PASS quality breakdown and shared recreation");
+
+var workshop = new World(data);
+Put(workshop, chest, "chest");
+Put(workshop, bench, "bench");
+workshop.Chests[chest].Add("wood", 4);
+var owner = new Worker(door.Center);
+var helper = new Worker(door.Center);
+workshop.Residents.AddRange(new[] { helper, owner });
+Check(workshop.Configure(bench, plank, 4, false) && workshop.AssignOwner(bench, owner.Id), "assign operator");
+Sim(workshop, 18);
+Check(workshop.Stock("plank") == 4 && owner.Stats.Skills[2] > 0 && helper.Stats.Skills[2] == 0, "private operation, shared delivery");
+Check(workshop.Speed(owner, Role.Craft) > workshop.Speed(helper, Role.Craft), "practice changes work speed");
+Check(workshop.AssignOwner(bench, null) && workshop.Configure(bench, plank, 4, true, true, true), "new demand");
+workshop = World.Load(data, workshop.Save());
+Sim(workshop, 24);
+Check(workshop.Stock("plank") == 6 && workshop.Stock("wood") == 1 && workshop.Orders.Count == 1, "unique demand order after load");
+Console.WriteLine("PASS assigned operator, skill effect and demand order continuity");

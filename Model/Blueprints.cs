@@ -15,7 +15,7 @@ public partial class World
 
     public bool CanPlan(Cell c, string id)
     {
-        if (!Player.Near(c) || !Inside(c) || Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) ||
+        if (!Player.Near(c) || !Inside(c) || Ground(c) == "water" || Fields.ContainsKey(c) || Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) ||
             item.Layer == null || At(c) != null || (item.Layer == "floor" && Floors.Contains(c))) return false;
         return !Plans.ContainsKey(c);
     }
@@ -31,6 +31,7 @@ public partial class World
     {
         if (!a.Near(c) || Locked.Contains(c) || !Plans.TryGetValue(c, out var p) || !p.Ready) return false;
         if (!FreeSite(c, p.Item)) return false;
+        Train(a, Role.Build);
         Plans.Remove(c);
         return Install(c, p.Item, p.Materials);
     }

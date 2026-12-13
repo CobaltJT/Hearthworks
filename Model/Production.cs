@@ -10,18 +10,19 @@ public class Order(Recipe recipe, int target, bool maintain, bool auto = false)
     public int Target { get; } = target;
     public bool Maintain => maintain;
     public bool Auto => auto;
+    public bool ByDemand;
     public int Remaining = target;
     public string Status = "Queued";
 }
 public partial class World
 {
     public Dictionary<Cell, Order> Orders = new();
-    public int Stock(string id) => Chests.Values.Sum(b => b[id]);
-    public bool Configure(Cell site, Recipe recipe, int amount, bool maintain, bool auto = false)
+    public int Stock(string id) => Chests.Where(pair => Shared(pair.Key)).Sum(pair => pair.Value[id]);
+    public bool Configure(Cell site, Recipe recipe, int amount, bool maintain, bool auto = false, bool demand = false)
     {
-        if (!Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
+        if (!Access(Player, site) || !Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
         if (amount == 0) Orders.Remove(site);
-        else Orders[site] = new(recipe, amount, maintain, auto);
+        else Orders[site] = new(recipe, amount, maintain || demand, auto) { ByDemand = demand };
         return true;
     }
     partial void UpdateOrders()
@@ -31,16 +32,17 @@ public partial class World
     }
     int Incoming(string id) => Stations.Values.Sum(s => s.Output[id]) + Residents.Sum(w => w.Bag[id] +
         (w.Step == Step.Craft ? w.Job!.Recipe!.Output.GetValueOrDefault(id) : 0));
-    public int Demand(Order o) => o.Maintain ? Math.Max(0, o.Target - Stock(o.Recipe.Product) - Incoming(o.Recipe.Product)) : o.Remaining;
+    public int Demand(Order o) => o.Maintain ? Math.Max(0, Goal(o) - Stock(o.Recipe.Product) - Incoming(o.Recipe.Product)) : o.Remaining;
 
     // A planning pass offers at most one batch per site. It never mutates inventory.
     public Dictionary<Cell, Recipe> Schedule()
     {
+        using var sample = Metrics.Plan.Measure();
         var plan = new Dictionary<Cell, Recipe>();
         var upstream = new HashSet<string>();
         foreach (var (site, o) in Orders.OrderBy(pair => pair.Value.Maintain))
         {
-            if (Demand(o) == 0) { o.Status = Stock(o.Recipe.Product) >= o.Target ? "Satisfied" : "In transit"; continue; }
+            if (Demand(o) == 0) { o.Status = Stock(o.Recipe.Product) >= Goal(o) ? "Satisfied" : "In transit"; continue; }
             o.Status = Resolve(site, o.Recipe, o.Auto, new());
         }
         return plan;
@@ -51,7 +53,7 @@ public partial class World
             if (Locked.Contains(site) || Current?.Station == site) return "In use";
             if (plan.ContainsKey(site)) return "Station queued";
             var s = Stations[site];
-            if (s.Output.Free < r.Output.Values.Sum() || r.Output.Any(x => Chests.Keys.Sum(c => Math.Max(0, RoomFor(c, x.Key))) < x.Value))
+            if (s.Output.Free < r.Output.Values.Sum() || r.Output.Any(x => Chests.Keys.Where(Shared).Sum(c => Math.Max(0, RoomFor(c, x.Key))) < x.Value))
                 return "Storage full / filtered";
             foreach (var (id, n) in r.Input)
             {

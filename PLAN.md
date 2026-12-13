@@ -18,3 +18,15 @@ Use unit capacity and one stack per item type. Recompute paths between steps on 
 9. Replace coupled chest-to-bench trips with independently scored physical deliveries, buffered production and collection. Reuse grid paths and counted inventories.
 10. Derive room roles from rules, require provisions and support material-backed plans.
 11. Snapshot logical state with stable coordinates and actor IDs. Rebuild routes and claims. Exercise interrupted jobs and resumed chains in the console suite.
+
+## Stage 3
+
+Baseline 24030e6 passed 15 simulation groups and both headless input checks. Current constraints include fixed map contents, hard-coded harvest types, four-slot priority arrays, unlimited shared access, per-worker route searches and a v1 snapshot without terrain.
+
+12. Keep the fixture map. Add deterministic terrain patches, water collision, renewable sites and rectangular harvesting rules.
+13. Use the existing clock, physical inventories, locks and worker routing for farm plots, seed transport and crop processing.
+14. Share capability and practice data across actors. Score work separately from configured priorities.
+15. Evaluate detected rooms from catalog weights and use the results for comfort and facility visits.
+16. Gate shared logistics and personal consumption by ownership and reserves. Scale existing orders by population.
+17. Equip actual items, gate special deposits and add exploration rewards.
+18. Add linked management pages, diagnostics and measured simulation workloads before optimizing. Save v2 adds optional records, migrates v1 as a fixed map and reconstructs derived state.

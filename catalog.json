@@ -70,6 +70,62 @@
     },
     "woodchip": {
       "Name": "Chips"
+    },
+    "wheat": {
+      "Name": "Wheat"
+    },
+    "grain": {
+      "Name": "Grain"
+    },
+    "greens": {
+      "Name": "Greens"
+    },
+    "pip": {
+      "Name": "Pip"
+    },
+    "fiber": {
+      "Name": "Fiber"
+    },
+    "flax": {
+      "Name": "Flax"
+    },
+    "flour": {
+      "Name": "Flour"
+    },
+    "bread": {
+      "Name": "Bread"
+    },
+    "thread": {
+      "Name": "Thread"
+    },
+    "cloth": {
+      "Name": "Cloth"
+    },
+    "shirt": {
+      "Name": "Shirt"
+    },
+    "soap": {
+      "Name": "Soap"
+    },
+    "axe": {
+      "Name": "Axe"
+    },
+    "pick": {
+      "Name": "Pick"
+    },
+    "hammer": {
+      "Name": "Hammer"
+    },
+    "pack": {
+      "Name": "Pack"
+    },
+    "lamp": {
+      "Name": "Lamp",
+      "Layer": "object"
+    },
+    "cabinet": {
+      "Name": "Cabinet",
+      "Layer": "object"
     }
   },
   "Recipes": [
@@ -262,6 +318,162 @@
       },
       "Seconds": 1,
       "Station": "saw"
+    },
+    {
+      "Input": {
+        "berry": 1
+      },
+      "Output": {
+        "grain": 3
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "berry": 1
+      },
+      "Output": {
+        "pip": 3
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "berry": 1
+      },
+      "Output": {
+        "flax": 3
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "wheat": 2
+      },
+      "Output": {
+        "flour": 2
+      },
+      "Seconds": 1,
+      "Station": "stove"
+    },
+    {
+      "Input": {
+        "flour": 1
+      },
+      "Output": {
+        "bread": 2
+      },
+      "Seconds": 1,
+      "Station": "stove"
+    },
+    {
+      "Input": {
+        "fiber": 2
+      },
+      "Output": {
+        "thread": 2
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "thread": 2
+      },
+      "Output": {
+        "cloth": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "cloth": 2
+      },
+      "Output": {
+        "shirt": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "berry": 1,
+        "woodchip": 1
+      },
+      "Output": {
+        "soap": 1
+      },
+      "Seconds": 1,
+      "Station": "stove"
+    },
+    {
+      "Input": {
+        "wood": 2,
+        "stone": 2
+      },
+      "Output": {
+        "axe": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "wood": 2,
+        "stone": 2
+      },
+      "Output": {
+        "pick": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "wood": 2,
+        "stone": 2
+      },
+      "Output": {
+        "hammer": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "cloth": 1,
+        "wood": 1
+      },
+      "Output": {
+        "pack": 1
+      },
+      "Seconds": 1,
+      "Station": "saw"
+    },
+    {
+      "Input": {
+        "wood": 1,
+        "stone": 1
+      },
+      "Output": {
+        "lamp": 1
+      },
+      "Seconds": 1,
+      "Station": null
+    },
+    {
+      "Input": {
+        "plank": 3
+      },
+      "Output": {
+        "cabinet": 1
+      },
+      "Seconds": 1,
+      "Station": null
     }
   ],
   "SleepSeconds": 5,
@@ -296,6 +508,115 @@
       [
         "chest"
       ]
+    ],
+    "Common room": [
+      [
+        "chair"
+      ],
+      [
+        "lamp"
+      ]
     ]
+  },
+  "Resources": {
+    "tree": {
+      "Item": "wood",
+      "Count": 8,
+      "Regrow": 115,
+      "Tool": null
+    },
+    "bush": {
+      "Item": "berry",
+      "Count": 8,
+      "Regrow": 60,
+      "Tool": null
+    },
+    "rock": {
+      "Item": "stone",
+      "Count": 8,
+      "Regrow": 0,
+      "Tool": null
+    },
+    "oak": {
+      "Item": "wood",
+      "Count": 16,
+      "Regrow": 150,
+      "Tool": "axe"
+    },
+    "vein": {
+      "Item": "stone",
+      "Count": 18,
+      "Regrow": 0,
+      "Tool": "pick"
+    }
+  },
+  "Crops": {
+    "wheat": {
+      "Seed": "grain",
+      "Terrain": "soil",
+      "Seconds": 45,
+      "Stages": 4,
+      "Harvest": {
+        "wheat": 5,
+        "grain": 2
+      }
+    },
+    "greens": {
+      "Seed": "pip",
+      "Terrain": "soil",
+      "Seconds": 32,
+      "Stages": 4,
+      "Harvest": {
+        "greens": 4,
+        "pip": 1
+      }
+    },
+    "fiber": {
+      "Seed": "flax",
+      "Terrain": "soil",
+      "Seconds": 55,
+      "Stages": 4,
+      "Harvest": {
+        "fiber": 5,
+        "flax": 2
+      }
+    }
+  },
+  "Gear": {
+    "axe": {
+      "Slot": "logging",
+      "Bonus": 0.45
+    },
+    "pick": {
+      "Slot": "mining",
+      "Bonus": 0.4
+    },
+    "hammer": {
+      "Slot": "building",
+      "Bonus": 0.5
+    },
+    "shirt": {
+      "Slot": "clothing",
+      "Bonus": 0.15
+    },
+    "pack": {
+      "Slot": "carrying",
+      "Bonus": 60
+    }
+  },
+  "Quality": {
+    "Base": 30,
+    "Space": 4,
+    "Floor": 3,
+    "Crowding": 8,
+    "lamp": 14,
+    "cabinet": 10,
+    "chair": 5,
+    "table": 6
+  },
+  "Rules": {
+    "DaySeconds": 180,
+    "Practice": 0.15,
+    "AttributeMax": 5
   }
 }

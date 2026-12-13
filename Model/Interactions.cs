@@ -20,6 +20,9 @@ public partial class World
     public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
     public IEnumerable<Interaction> Actions(Actor a, Cell c)
     {
+        if (!Access(a, c)) yield break;
+        if (Fields.TryGetValue(c, out var field) && FarmAction(field) != "Growing")
+            yield return new(FarmAction(field), 0, () => true, () => Tend(a, c));
         string? id = At(c);
         if (id != null && ExtraActions.TryGetValue(id, out var extras))
             foreach (var create in extras) yield return create(a, c);
@@ -31,30 +34,25 @@ public partial class World
         }
         if (id == "bed") yield return new("Sleep", Data.SleepSeconds,
             () => a is not Worker w || w.Bed == c, () => { a.Fatigue = 0; return true; });
-        if (id == "chair") yield return new("Sit", 2, () => true, () => { a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
-        if (id is "tree" or "rock" or "bush")
-            yield return new("Gather", 0, () => true, () => Gather(a, c));
+        if (id == "chair") yield return new("Sit", 2, () => true, () => { a.Stats.LastRest = Elapsed; a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
+        if (Natural(c))
+            yield return new("Gather", Data.Resources[id!].Tool == null ? 0 : 1 / (Speed(a, Role.Gather) + Bonus(a, Data.Resources[id!].Item == "stone" ? "mining" : "logging")), () => Data.Resources[id!].Tool is not string tool || a.Stats.Equipped.ContainsValue(tool), () => Gather(a, c));
         if (Chests.TryGetValue(c, out var chest))
         {
-            foreach (var food in new[] { "meal", "berry" })
-                yield return new("Eat " + food, 1, () => chest[food] > 0, () =>
-                {
-                    if (!chest.Remove(food, 1)) return false;
-                    a.Hunger = Math.Max(0, a.Hunger - (food == "meal" ? 100 : 65) - (InRoom(c, "Dining room") ? 15 : 0));
-                    Eaten++; return true;
-                });
+            foreach (var id2 in Foods.Concat(new[] { "shirt", "soap" }))
+                yield return new((Foods.Contains(id2) ? "Eat " : "Use ") + id2, 1, () => Allowed(a, c, id2), () => Consume(a, c, id2));
             foreach (var (item, n) in chest.Items)
-                yield return new("Take " + item, 0, () => a.Bag.Free > 0, () => chest.Transfer(a.Bag, item, 1), false);
+                yield return new("Take " + item, 0, () => a.Bag.Free > 0 && (a == Player || Allowed(a, c, item)), () => chest.Transfer(a.Bag, item, 1), false);
             foreach (var (item, n) in a.Bag.Items)
                 yield return new("Store " + item, 0, () => RoomFor(c, item) > 0, () => a.Bag.Transfer(chest, item, 1), false);
         }
         foreach (var r in Data.Recipes.Where(r => r.Station != null && r.Station == id))
             yield return new("Make " + r.Product, r.Seconds, () => r.CanMake(a.Bag),
-                () => new Craft(r, c).Advance(this, a, r.Seconds));
+                () => new Craft(r, c).Advance(this, a, float.MaxValue));
     }
     public int Eaten;
     public bool CanUse(Actor actor, Cell site, Interaction action) =>
-        System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach &&
+        Access(actor, site) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach &&
         (action.Tools == null || actor.Bag.Has(action.Tools)) &&
         (action.Cost == null || actor.Bag.Has(action.Cost)) &&
         actor.Bag.Free + (action.Cost?.Values.Sum() ?? 0) >= (action.Yield?.Values.Sum() ?? 0) && action.Available();

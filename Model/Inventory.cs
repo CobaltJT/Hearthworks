@@ -7,8 +7,8 @@ public class Inventory(int capacity)
 {
     readonly Dictionary<string, int> stacks = new();
     public IReadOnlyDictionary<string, int> Items => stacks;
-    public int Capacity => capacity;
-    public int Free => capacity - stacks.Values.Sum() - HeldSpace;
+    public int Capacity { get; internal set; } = capacity;
+    public int Free => Capacity - stacks.Values.Sum() - HeldSpace;
     public int HeldSpace { get; private set; }
     public int this[string item] => stacks.GetValueOrDefault(item);
     public bool Has(Dictionary<string, int> cost) => cost.All(p => this[p.Key] >= p.Value);

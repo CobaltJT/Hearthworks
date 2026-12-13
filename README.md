@@ -17,6 +17,32 @@ dotnet build
 "$GODOT"
 ```
 
+## Stage 3 quick start
+
+The default game starts on seed 231. Use N to adjust the seed and confirm a replacement world, or launch with `"$GODOT" -- --seed=92`. Pass `-- --fixture` for the original testing meadow. Starting a new world discards unsaved play. F5 writes one slot and F9 restores it, including after a restart.
+
+- **M** opens settlement management. Choose a section, use the arrows to browse, and click a location to pin it. Follow the gold marker with WASD. Visit a nearby station or chest to edit its settings. Esc clears the marker. T retains the compact overview and R toggles diagnostics.
+- **L** opens Land. Select the draw tool, then click two opposite corners on the map. A single tile uses two clicks on the same spot. Groves can filter by resource, pause harvesting and preserve a number of standing sites. Individual G marks take precedence. R shows boundaries. A distance budget under World limits the approximate length of new work trips.
+- **Time** advances through simulation ticks. One day lasts 180 game seconds. Space pauses the clock and F accelerates it. Water blocks travel and construction. Forests concentrate wood, grey ground contains stone and brown soil supports agriculture. Trees and bushes regrow at their original sites after a delay when clear. Rocks are finite.
+- **Explore** east of camp for a cache. Click it nearby to claim its contents for shared use. Craft an axe for large oaks or a pick for rich deposits using ordinary wood and stone. Choose M → Gear to equip from your pack or take an item back. To outfit a resident, approach while they are idle. Hammers speed construction and crafting building parts, shirts improve work and packs add 60 units of capacity.
+
+### Renewable supplies
+
+1. Collect berries north of spawn. Use the later crafting pages to turn berries into grain, pip or flax seed. Keep some berries for recruitment.
+2. On Land choose wheat, greens or fiber. Set automatic planting, harvesting and repetition before drawing a rectangle on fertile soil northwest of spawn. Each suitable tile becomes an independent plot. Change settings per plot under Fields.
+3. For manual cultivation, disable automation and click a nearby field to till, then click to sow from the pack. Harvest at stage four. For automatic operation store seeds in a shared chest and enable Farm and Haul for residents under People. A hauler must deliver a seed before sowing. Leave space for both crops and seeds.
+4. Greens are edible directly and return one seed each harvest. Wheat and fiber return two seeds. At the default target, workers leave mature crops in place when at least 20 units are already shared. The Fields panel can change this threshold. Zero disables the threshold.
+5. On a stove, request bread and enable Dependencies. The same stove can turn wheat into flour first. A woodshop turns fiber into thread, cloth and shirts. Soap uses berries and wood chips from the woodshop. Mark raw resources separately. Only the primary recipe output generates upstream orders.
+
+### People and property
+
+- Under People, compare attributes, experience, comfort and score. Strength affects hauling and gathering speed, dexterity improves skilled work and endurance reduces fatigue. Training gradually improves speed. Personal likes add a small score bonus. The player's 0–3 priorities weigh more. Zero disables that job except recovery of goods already carried.
+- Under Rooms, compare space, flooring, furniture and crowding. A lamp and chair create a common room. Idle residents visit common or dining rooms for rest. Housing, good meals, recreation and household supplies improve comfort. Its effect on speed is bounded to ±10 percentage points.
+- Under Works, locate containers and stations. Stand nearby to cycle shared, founder and individual assignments. Private chests are excluded from shared stock and logistics. Owners can consume their private supplies. Station assignment controls the operator. Haulers still service buffers. Beds follow housing assignments.
+- Under Goods, toggle personal use or set a 0–20 minimum shared stock for each good. This floor applies to resident consumption. The founder and production recipes can still withdraw shared stock. Residents occasionally consume a shirt or soap for personal needs. Equipped shirts remain in their gear slot.
+- **Per capita** on a station turns the existing order into a population-sensitive stock target. It adds two units per resident for food or one for other products, plus the protected reserve, to the selected base quantity. Apply the order. The planner accounts for output already in transit.
+- Alerts group repeated shortages and blocked jobs. Timing reports cumulative simulation measurements. See [BENCHMARK.md](BENCHMARK.md) for reproduction and results.
+
 ## Controls
 
 | Input | Effect |
@@ -61,9 +87,9 @@ The Godot scene handles input, drawing and file access. Model/ is engine-indepen
 
 Interaction definitions combine availability, range, time, optional tools, costs, yields and completion effects. ExtraActions accepts additional factories by object ID. Craft handles both actor inventories and station buffers. Each station has separate 64-unit input and output inventories. A job exclusively locks its endpoints, and each transfer moves actual stacks. Interrupted workers return cargo to suitable storage before new work.
 
-The planner derives one batch at a time from the first output of each recipe. It tracks active and in-transit products and detects cyclic dependencies. Each station accepts one explicit order. Temporary upstream batches are recalculated. Whole batches can overshoot a target. Stocks include isolated chests. A blocked layout or full storage can require player intervention. Raw resources are finite and harvest assignments are manual.
+The planner derives one batch at a time from the first output of each recipe. It tracks active and in-transit products and detects cyclic dependencies. Each station accepts one explicit order. Temporary upstream batches are recalculated. Whole batches can overshoot a target. Stocks include isolated chests. A blocked layout or full storage can require player intervention. Mining is finite. Harvest areas and farms require player designation. A full chest or an overly restrictive filter can strand cargo.
 
-Save format 1 identifies structures by tile, workers by GUID and recipes by station type and primary output. Keep those IDs unique. Loading rebuilds rooms and resets incomplete actions, paths and reservations. Unfinished crafts have not consumed inputs. Carried goods and buffered materials persist. Saving replaces the previous slot.
+Save format 2 reads version 1 as a fixed meadow, supplies default character profiles and adds farming priority to old four-role arrays. New saves include terrain, regeneration deadlines, plot supplies, profiles, equipment, ownership and consumption rules. Version 2 identifies structures by tile, workers by GUID and recipes by station type and primary output. Keep those IDs unique. Loading rebuilds rooms and resets incomplete actions, paths and reservations. Unfinished crafts have not consumed inputs. Carried goods and buffered materials persist. Saving replaces the previous slot.
 
 ## Verification
 
@@ -77,4 +103,4 @@ dotnet build
 XDG_DATA_HOME=$(mktemp -d) "$GODOT" --headless --script res://Smoke.gd -- --check-save
 ```
 
-The simulation tests exercise inventory conservation, crafting, rooms, housing, interrupted routes, specialist work, dependency cycles, storage filters, construction, meals, rest, and saves during transport and production. The scene tests dispatch mouse and keyboard events to the game.
+The simulation tests exercise inventory conservation, crafting, rooms, housing, interrupted routes, specialist work, dependency cycles, storage filters, construction, meals, rest, saves during transport and production, seeded generation, renewable farms, equipment, property and migration. The scene tests dispatch mouse and keyboard events to the game.

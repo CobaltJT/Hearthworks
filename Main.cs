@@ -8,6 +8,27 @@ using V = Godot.Vector2;
 public partial class Main : Node2D
 {
     World world = new(Catalog.Load(FileAccess.GetFileAsString("res://catalog.json")));
+    int benchmarkFrames = -1;
+    ulong started;
+    public override void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith("--seed=")) int.TryParse(arg[7..], out seed);
+            if (arg.StartsWith("--frames-test="))
+            {
+                world = World.Workload(world.Data, int.Parse(arg.Split('=')[1]));
+                benchmarkFrames = 0; return;
+            }
+        }
+        if (!args.Contains("--fixture")) world = World.Generate(world.Data, seed);
+    }
+    void ResetView()
+    {
+        pin = corner = null; follow = null; paint = ""; confirmNew = false; paused = false;
+        tab = "Craft"; batches = 0; queued = null; buttons.Clear(); index = person = 0;
+    }
     const float Tile = 44;
     V Origin => new V(464, 400) - Screen(world.Player.Position);
     static V Screen(System.Numerics.Vector2 v) => new(v.X * Tile, v.Y * Tile);
@@ -28,7 +49,7 @@ public partial class Main : Node2D
     Inventory Bag => world.Player.Bag;
     string NameOf(string id) => world.Data.Items[id].Name;
     Cell? Nearby(string? station) => world.Objects.Where(p => p.Value == station && world.Player.Near(p.Key)
-        && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
+        && world.Access(world.Player, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
     bool automatic, planning, paused;
     int speed = 1, craftPage, buildPage, packPage, storePage, person;
@@ -40,7 +61,7 @@ public partial class Main : Node2D
             if (load)
             {
                 world = World.Load(world.Data, System.IO.File.ReadAllText(path));
-                tab = "Craft"; batches = 0; queued = null; buttons.Clear(); Say("Settlement loaded");
+                ResetView(); Say("Settlement loaded");
             }
             else
             {
@@ -61,6 +82,16 @@ public partial class Main : Node2D
     public override void _Process(double delta)
     {
         var dt = (float)Math.Min(delta, .1);
+        if (benchmarkFrames >= 0)
+        {
+            if (benchmarkFrames == 30) started = Time.GetTicksUsec();
+            if (benchmarkFrames++ == 330)
+            {
+                GD.Print($"NPCs {world.Residents.Count} mean frame {(Time.GetTicksUsec() - started) / 300000d:0.000} ms");
+                GetTree().Quit();
+            }
+            dt = 1f / 30;
+        }
         notice -= dt;
         if (paused) { QueueRedraw(); return; }
         var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
@@ -88,8 +119,13 @@ public partial class Main : Node2D
             if (!(plan.Ready ? world.Complete(world.Player, c) : world.Supply(c))) Say("Check materials, worker and clearance");
             return;
         }
+        if (world.Unclaimed.Contains(c)) { world.AssignOwner(c, null); Say("Cache claimed for settlement"); }
+        if (!world.Access(world.Player, c)) { Say("Private · M / Works to reassign"); return; }
+        if (world.Fields.ContainsKey(c)) { if (!world.Begin(world.Player, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
         switch (world.At(c))
         {
+            case "oak":
+            case "vein":
             case "tree":
             case "rock":
             case "bush":
@@ -101,12 +137,12 @@ public partial class Main : Node2D
                 var action = world.Actions(world.Player, c).First();
                 if (!world.Begin(world.Player, c, action.Name)) Say("Busy or blocked"); break;
             case string id when world.IsStation(id):
-                productIndex = 0; automatic = false;
+                productIndex = 0; automatic = demand = false;
                 context = c; tab = "Orders";
                 if (world.Orders.TryGetValue(c, out var order))
                 {
                     productIndex = Array.IndexOf(Products, order.Recipe);
-                    automatic = order.Auto; amount = order.Target; maintain = order.Maintain;
+                    demand = order.ByDemand; automatic = order.Auto; amount = order.Target; maintain = order.Maintain;
                 }
                 break;
             case "chest": context = c; tab = "Chest"; break;
@@ -120,8 +156,11 @@ public partial class Main : Node2D
         {
             switch (k.Keycode)
             {
+                case Key.M: Manage("People"); break;
+                case Key.L: Manage("Land"); break;
+                case Key.N: Manage("World"); break;
                 case Key.I:
-                    if (world.Player.Near(Target) && world.At(Target) != null) { context = Target; tab = "Actions"; actionPage = 0; }
+                    if (world.Player.Near(Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target))) { context = Target; tab = "Actions"; actionPage = 0; }
                     else Say("Point at a nearby object");
                     break;
                 case Key.F5: SaveGame(false); break;
@@ -129,14 +168,14 @@ public partial class Main : Node2D
                 case Key.Space: paused = !paused; break;
                 case Key.F: speed = speed == 1 ? 4 : 1; break;
                 case Key.P: planning = tab != "Build" || !planning; tab = "Build"; break;
-                case Key.Escape: world.Cancel(world.Player); batches = 0; world.Current = null; tab = "Craft"; break;
+                case Key.Escape: pin = corner = null; follow = null; paint = ""; world.Cancel(world.Player); batches = 0; world.Current = null; tab = "Craft"; break;
                 case Key.C: tab = "Craft"; break;
                 case Key.B: planning = false; tab = "Build"; break;
                 case Key.T: tab = "Town"; break;
                 case Key.R: debug = !debug; break;
                 case Key.E: Interact(Target); break;
                 case Key.G:
-                    if (world.Player.Near(Target) && world.At(Target) is "tree" or "rock" or "bush")
+                    if (world.Player.Near(Target) && world.Natural(Target))
                     {
                         if (!world.Gathering.Add(Target)) world.Gathering.Remove(Target);
                     }
@@ -158,6 +197,7 @@ public partial class Main : Node2D
             if (!(world.Plans.ContainsKey(cell) ? world.Unplan(cell) : world.Remove(cell))) Say("Move closer, empty chest or wait for worker");
         }
         if (click.ButtonIndex != MouseButton.Left) return;
+        if (tab == "Manage" && section == "Land" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
         else if (!(planning ? world.Plan(cell, selected) : world.Place(cell, selected))) Say("Check distance, stock and free space");
     }
