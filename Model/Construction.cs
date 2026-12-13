@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+namespace Hearth;
+
+public record Item(string Name, string? Layer = null, bool Walkable = false);
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds)
+{
+    public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
+}
+
+public record Recipe(Dictionary<string, int> Input, Dictionary<string, int> Output, float Seconds, string? Station = null)
+{
+    public string Product => Output.Keys.First();
+    public bool CanMake(Inventory bag) => bag.Has(Input) &&
+        bag.Free + Input.Values.Sum() >= Output.Values.Sum();
+}
+
+// Check again at completion so walking away or moving materials cancels safely.
+public class Craft(Recipe recipe, Cell? station)
+{
+    public Cell? Station { get; } = recipe.Station == null ? null : station;
+    public float Remaining = recipe.Seconds;
+    public bool Valid(World world, Actor actor) => recipe.CanMake(actor.Bag) &&
+        (recipe.Station == null || Station is Cell c && actor.Near(c) && world.At(c) == recipe.Station);
+
+    public bool Advance(World world, Actor actor, float dt)
+    {
+        if (Remaining <= 0 || !Valid(world, actor)) return false;
+        Remaining -= dt;
+        if (Remaining > 0) return false;
+        foreach (var (id, n) in recipe.Input) actor.Bag.Remove(id, n);
+        foreach (var (id, n) in recipe.Output) actor.Bag.Add(id, n);
+        return true;
+    }
+}
+
+public partial class World
+{
+    public Catalog Data { get; }
+    public HashSet<Cell> Floors = new();
+    public Dictionary<Cell, Inventory> Chests = new();
+    public Craft? Current;
+    public void Start(Recipe r, Cell? station)
+    {
+        var job = new Craft(r, station);
+        if (Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
+    }
+    public void Tick(float dt)
+    {
+        if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt))) Current = null;
+        Work(dt);
+    }
+    partial void Work(float dt);
+    partial void Changed();
+    public List<Worker> Residents = new();
+    public HashSet<Cell> Locked = new();
+    public bool CanPlace(Cell c, string id)
+    {
+        if (!Inside(c) || !Player.Near(c) || Player.Bag[id] < 1 || Locked.Contains(c)) return false;
+        var item = Data.Items[id];
+        if (item.Layer == "floor") return !Floors.Contains(c) && At(c) is not ("tree" or "rock");
+        return item.Layer != null && At(c) == null && (item.Walkable ||
+            (!Touches(Player.Position, c) && !Residents.Any(a => Touches(a.Position, c))));
+    }
+    public bool Place(Cell c, string id)
+    {
+        if (!CanPlace(c, id)) return false;
+        Player.Bag.Remove(id, 1);
+        if (Data.Items[id].Layer == "floor") Floors.Add(c);
+        else Objects.Add(c, id);
+        if (id == "chest") Chests.Add(c, new(100));
+        Changed();
+        return true;
+    }
+    public bool Remove(Cell c)
+    {
+        if (!Player.Near(c) || Locked.Contains(c) || At(c) is "tree" or "rock" ||
+            (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
+        var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
+        if (id == null || !Player.Bag.Add(id, 1)) return false;
+        if (!Objects.Remove(c)) Floors.Remove(c);
+        Chests.Remove(c);
+        Changed();
+        return true;
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "ArrivalSeconds": 5,
+  "Items": {
+    "wood": {"Name":"Wood"},
+    "stone": {"Name":"Stone"},
+    "plank": {"Name":"Planks"},
+    "bench": {"Name":"Workbench","Layer":"object"},
+    "wall": {"Name":"Wall","Layer":"boundary"},
+    "floor": {"Name":"Floor","Layer":"floor"},
+    "door": {"Name":"Door","Layer":"boundary","Walkable":true},
+    "bed": {"Name":"Bed","Layer":"object"},
+    "chest": {"Name":"Chest","Layer":"object"}
+  },
+  "Recipes": [
+    {"Input":{"wood":5},"Output":{"bench":1},"Seconds":1},
+    {"Input":{"wood":1},"Output":{"plank":2},"Station":"bench","Seconds":0.55},
+    {"Input":{"plank":2},"Output":{"wall":1},"Seconds":0.25},
+    {"Input":{"plank":1},"Output":{"floor":1},"Seconds":0.2},
+    {"Input":{"plank":3},"Output":{"door":1},"Seconds":0.5},
+    {"Input":{"plank":5},"Output":{"bed":1},"Station":"bench","Seconds":1},
+    {"Input":{"plank":4},"Output":{"chest":1},"Station":"bench","Seconds":0.8}
+  ]
+}
