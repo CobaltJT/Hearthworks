@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Hearth;
+
+public record Layout(string Name, int Width, int Height, Dictionary<Cell, string> Parts, bool Building = true)
+{
+    public IEnumerable<Cell> Tiles()
+    {
+        for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) yield return new(x, y);
+    }
+    public static readonly string[] Names = { "bedroom", "luxury", "workshop", "bench", "saw", "mason", "stove", "kitchen", "storage", "garden", "farm", "shop" };
+    public static Layout Create(string name, int turns = 0)
+    {
+        int width = 6, height = 5;
+        bool indoor = name is not ("garden" or "farm");
+        Dictionary<Cell, string> parts = new();
+        void Add(int x, int y, string id) => parts.Add(new(x, y), id);
+        switch (name)
+        {
+            case "bedroom": width = 5; height = 4; Add(1, 1, "bed"); Add(3, 1, "chair"); break;
+            case "luxury": Add(1, 1, "bed"); Add(1, 2, "rug"); Add(4, 1, "ornate"); Add(4, 2, "lamp"); Add(3, 1, "seat"); break;
+            case "workshop": Add(1, 1, "bench"); Add(4, 1, "chest"); Add(3, 1, "rack"); break;
+            case "bench":
+            case "saw":
+            case "mason":
+            case "stove":
+                Add(1, 1, name); Add(1, 3, "chest"); Add(4, 3, "chest");
+                Add(2, 1, "rack"); Add(3, 1, "kit"); Add(4, 1, name is "bench" or "saw" ? "jig" : "wheel"); break;
+            case "kitchen": Add(1, 1, "stove"); Add(4, 1, "chest"); Add(3, 2, "table"); Add(4, 2, "chair"); break;
+            case "storage": case "shop": Add(1, 1, "chest"); Add(4, 1, name == "shop" ? "table" : "chest"); break;
+            case "garden": width = 5; height = 3; Add(0, 0, "tree"); Add(4, 0, "bush"); Add(1, 0, "planter"); Add(0, 2, "seat"); Add(4, 2, "hedge"); break;
+            case "farm": width = 4; height = 3; break;
+            case "dorm":
+                width = 36; height = 26;
+                for (int y = 1; y <= 24; y += 3) for (int x = 1; x <= 34; x++) if (x != 2) Add(x, y, "bed");
+                break;
+            default: throw new ArgumentException("Unknown template " + name);
+        }
+        if (indoor) for (int x = 0; x < width; x++) for (int y = 0; y < height; y++)
+                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1) Add(x, y, x == 2 && y == height - 1 ? "door" : "wall");
+        if (turns is < 0 or > 3) throw new ArgumentException("Rotation must be 0..3");
+        for (int i = 0; i < turns; i++)
+        {
+            parts = parts.ToDictionary(p => new Cell(height - 1 - p.Key.Y, p.Key.X), p => p.Value);
+            (width, height) = (height, width);
+        }
+        return new(name, width, height, parts, indoor);
+    }
+}
+
+public partial class World
+{
+    internal static Cell Offset(Cell anchor, Cell delta) => new(anchor.X + delta.X, anchor.Y + delta.Y);
+    public bool FitsLayout(Layout layout, Cell anchor) => layout.Tiles().Select(t => Offset(anchor, t)).All(c =>
+        Inside(c) && At(c) == null && !Floors.Contains(c) && !Plans.ContainsKey(c) && !Fields.ContainsKey(c) &&
+        !Locked.Contains(c) && Ground(c) != "water" && !Touches(Player.Position, c) &&
+        !Residents.Any(w => Touches(w.Position, c)) && !Visitors.Any(w => Touches(w.Position, c)));
+
+    internal void Stamp(Layout layout, Cell anchor, string crop = "wheat")
+    {
+        if (!FitsLayout(layout, anchor)) throw new ArgumentException($"Blocked {layout.Name} at {anchor.X},{anchor.Y}");
+        if (!Data.Crops.ContainsKey(crop)) throw new ArgumentException("Unknown crop " + crop);
+        foreach (var id in layout.Parts.Values) if (!Data.Items.ContainsKey(id) && !Data.Resources.ContainsKey(id)) throw new ArgumentException("Unknown object " + id);
+        foreach (var tile in layout.Tiles())
+        {
+            var c = Offset(anchor, tile);
+            if (layout.Building) Floors.Add(c);
+            if (layout.Name == "farm")
+            {
+                Landscape[c] = Data.Crops[crop].Terrain;
+                Designate(c, crop); Fields[c].Prepared = true;
+            }
+            if (!layout.Parts.TryGetValue(tile, out var id)) continue;
+            Objects.Add(c, id);
+            if (IsStation(id)) Stations.Add(c, new());
+            if (id == "chest")
+            {
+                Chests.Add(c, new(100)); Policies.Add(c, new());
+                if (layout.Name == "shop")
+                {
+                    Shops[c] = new(); Shops[c].Prices["bread"] = 2; Chests[c].Add("bread", 20);
+                }
+            }
+        }
+        if (layout.Name == "garden") Gardens.Add(new(anchor, Offset(anchor, new(layout.Width - 1, layout.Height - 1))));
+        Changed(); EvaluateTown();
+    }
+}

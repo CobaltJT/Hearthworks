@@ -17,6 +17,10 @@ dotnet build
 "$GODOT"
 ```
 
+## Stage 5.5 · Development tools
+
+Launch with `"$GODOT" --path . -- --dev` for scenarios, instant templates, commands and snapshots. See the [developer guide](DEVELOPMENT.md) for the headless runner, regression profiles and report comparisons.
+
 ## Stage 5 · Settlement identity
 
 **Press V** to see visitors in purple, locate one and greet or invite them in person. Clicking a nearby guest opens their profile. The first visit starts after five seconds. Later visitors arrive every 14–38 game seconds and stay for 64 seconds. They approach the founder or sit in public gardens. Visitors have no jobs or access to the town pantry. The Council recruitment switch controls invitations. Population grows only by invitation.

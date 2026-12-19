@@ -31,6 +31,11 @@ public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
         float tool = world.Data.Items[recipe.Product].Layer != null ? world.Bonus(actor, "building") : 0;
         Remaining -= dt * (Station is Cell site ? world.Boost(site) : 1) * (world.Speed(actor, Role.Craft) + tool);
         if (Remaining > 0) return false;
+        if (world.Log != null)
+        {
+            foreach (var p in recipe.Input) world.Log.Add(world.Elapsed, "input", actor as Worker, p.Key, p.Value);
+            foreach (var p in recipe.Output) world.Log.Add(world.Elapsed, "produced", actor as Worker, p.Key, p.Value);
+        }
         world.Train(actor, Role.Craft);
         foreach (var (id, n) in recipe.Input) (buffer?.Input ?? actor.Bag).Remove(id, n);
         foreach (var (id, n) in recipe.Output) (buffer?.Output ?? actor.Bag).Add(id, n);

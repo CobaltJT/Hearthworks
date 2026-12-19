@@ -43,7 +43,10 @@ public partial class World
         foreach (var (site, o) in Orders.OrderBy(pair => pair.Value.Maintain))
         {
             if (Demand(o) == 0) { o.Status = Stock(o.Recipe.Product) >= Goal(o) ? "Satisfied" : "In transit"; continue; }
+            var oldStatus = o.Status;
             o.Status = Resolve(site, o.Recipe, o.Auto, new());
+            if (o.Status != oldStatus && (o.Status.StartsWith("Missing") || o.Status.StartsWith("Need ") || o.Status.Contains("filtered")))
+                Log?.Add(Elapsed, "blocked", null, o.Status);
         }
         return plan;
 

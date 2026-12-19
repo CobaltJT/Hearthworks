@@ -22,6 +22,7 @@ public partial class Main : Node2D
                 benchmarkFrames = 0; return;
             }
         }
+        if (args.Contains("--dev")) { OpenLab(args); return; }
         if (!args.Contains("--fixture")) world = World.Generate(world.Data, seed);
     }
     void ResetView()
@@ -93,10 +94,16 @@ public partial class Main : Node2D
             dt = 1f / 30;
         }
         notice -= dt;
-        if (paused) { QueueRedraw(); return; }
+        if (paused || typing) { QueueRedraw(); return; }
         var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
         if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player)) world.Move(world.Player, System.Numerics.Vector2.Normalize(dir) * 5 * dt);
         if (tab is "Chest" or "Orders" or "Actions" && !world.Player.Near(context)) tab = "Craft";
+        if (lab != null) RunLab(delta);
+        else { ProcessBatch(); for (int i = 0; i < speed; i++) world.Tick(dt); }
+        QueueRedraw();
+    }
+    void ProcessBatch()
+    {
         if (batches > 0 && queued != null && world.Current == null)
         {
             world.Start(queued, Nearby(queued));
@@ -107,8 +114,7 @@ public partial class Main : Node2D
             }
             else batches--;
         }
-        for (int i = 0; i < speed; i++) world.Tick(dt);
-        QueueRedraw();
+
     }
 
     void Interact(Cell c)
@@ -156,6 +162,7 @@ public partial class Main : Node2D
 
     public override void _Input(InputEvent e)
     {
+        if (lab != null && DevInput(e)) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             switch (k.Keycode)
@@ -225,6 +232,7 @@ public partial class Main : Node2D
     public override void _Draw()
     {
         Landscape();
-        Hud();
+        if (!panel) Hud();
+        if (lab != null) DrawLab();
     }
 }

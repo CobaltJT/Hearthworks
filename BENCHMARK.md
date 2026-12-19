@@ -91,3 +91,11 @@ Run `dotnet run --project Tests`. Seed 171 drives 50,000 samples per fixed town 
 | F mixed |18.8|17.1 / 16.7|23.2 / 23.2|27.1 / 27.3|32.6 / 32.8|
 
 Legacy fixed-population endurance and isolated farming workloads use extended grace periods because they omit housing. Scenario E exercises departure with the production default. Existing recruitment fixtures now invite guests explicitly.
+
+## Stage 5.5 · Headless development workloads
+
+Use the [developer guide](DEVELOPMENT.md) to reproduce the extended profile. The 300-update legacy benchmark ran in Release with DOTNET_TieredCompilation=0 before changes and again at the end of the extended suite. On this shared cloud machine, the 100-worker original workload averaged 0.130 ms before and 0.151 ms after. The society variant averaged 0.137 ms before and 0.114 ms after. Simulated-thread allocation for society fell from 11.4 to 10.7 MiB. Short wall-time samples are noisy.
+
+The new stress scenario uses dense housing, agriculture, multiple production orders and transport. One day means 5,400 updates. With invariants every 300 ticks, daily sampling and history off, seeds 42 and 231 took 8.62 and 7.18 seconds respectively for 100 residents. They produced 66 and 57 units. In an earlier run that recomputed the shared dormitory rating for each resident on every step, those runs took 36.33 and 29.39 seconds. The score is now cached per detected room and rebuilt on structural changes. Host contention and setup costs are included. A separate 250-worker ten-tick initialization check passed. It is not a full-day throughput test.
+
+Both seeds completed seven mixed days, thirty natural days and ninety starter days. The mixed configuration retained four residents. The two longer fixtures exhausted finite supplies and eventually lost their populations. Their final empty periods make them unsuitable as sustained population benchmarks. No invariant failed.

@@ -47,6 +47,7 @@ public partial class World
     {
         if (!Beds.Contains(bed) || Residents.Any(a => a != w && a.Bed == bed) || Locked.Contains(bed) ||
             w.Bed is Cell old && Locked.Contains(old) || Route(Cell.At(w.Position), bed) == null) return false;
+        Log?.Add(Elapsed, "decision", w, $"Bed {bed.X},{bed.Y} manual={manual}");
         w.Bed = bed; w.Mind.Stay = manual; w.Mind.Note(Elapsed, $"Moved to {bed.X},{bed.Y}"); return true;
     }
     void ReviewHousing(Worker w)
@@ -56,7 +57,9 @@ public partial class World
         float Value(Cell bed)
         {
             var room = Rooms.First(r => r.Cells.Contains(bed));
-            return Evaluate(room).Value - Vector2.Distance(bed.Center, w.Mind.Workplace?.Center ?? w.Position) * .5f;
+            float value = housingScores[room.Id] - Vector2.Distance(bed.Center, w.Mind.Workplace?.Center ?? w.Position) * .5f;
+            if (Log?.Detailed == true) Log.Add(Elapsed, "decision", w, $"Home {bed.X},{bed.Y} quality {housingScores[room.Id]} fit {value:F1}");
+            return value;
         }
         var best = w.Bed is Cell current ? Value(current) + 6 : -1;
         foreach (var c in Beds.Where(c => !Residents.Any(other => other.Bed == c)).Take(12).OrderByDescending(Value))

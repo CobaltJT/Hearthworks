@@ -188,6 +188,7 @@ public partial class Main
                 Row(430, confirmNew ? "Confirm replace unsaved world" : "New world", () =>
                 {
                     if (!confirmNew) { confirmNew = true; return; }
+                    if (lab != null) { scenarioIndex = 0; StartScenario(); return; }
                     world = World.Generate(world.Data, seed);
                     ResetView();
                 }, confirmNew);

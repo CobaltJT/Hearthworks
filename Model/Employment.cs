@@ -59,6 +59,7 @@ public partial class World
             float distance = Vector2.Distance(w.Position, post.Site.Center);
             float value = Fit(post.Career) + 9 + Math.Min(post.Wage, 10) * mind.Ambition * .5f +
                 (Orders.ContainsKey(post.Site) ? 5 : 0) + (mind.Workplace == post.Site ? 5 : 0) - distance * .25f;
+            Log?.Add(Elapsed, "decision", w, $"Post {post.Career} {value:F1} vs {score:F1}, distance {distance:F1}");
             if (value <= score || distance > TravelLimit || Route(Cell.At(w.Position), post.Site) == null) continue;
             target = post.Site; best = post.Career; score = value;
         }

@@ -95,6 +95,7 @@ public partial class World
 
     void Fail(Worker w, string reason)
     {
+        Log?.Add(Elapsed, "failure", w, reason);
         if (w.Intent != null) { EndIntent(w, reason); return; }
         if (w.Step != Step.Idle) Release(w);
         else { w.Personal = null; w.Waypoint = null; w.CheckNeeds = 1; }
@@ -119,9 +120,9 @@ public partial class World
             if (Locked.Contains(j.To) || Current?.Station == j.To ||
                 (!cargo && (Locked.Contains(j.From) || Current?.Station == j.From))) continue;
             if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
-            { w.Failure = "No route to " + j.Item; continue; }
+            { Log?.Add(Elapsed, "navigationFailure", w, j.Item); w.Failure = "No route to " + j.Item; continue; }
             if (j.Kind == Step.Gather && Data.Resources[At(j.From)!].Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
-            w.Score = Score(j);
+            w.Score = Score(j); Log?.Add(Elapsed, "decision", w, $"{j.Kind} {j.Item} score {w.Score:F1}");
             w.Delay = j.Kind is Step.Farm or Step.Build or Step.Gather ? .5f : 0;
             ReservePay(w, j);
             w.Job = j;
@@ -157,6 +158,7 @@ public partial class World
             if (PersonalTime(w, dt)) continue;
             if (w.Step == Step.Idle)
             {
+                if (Log != null) Log.IdleSeconds += dt;
                 if ((w.Retry -= dt) <= 0)
                 {
                     if (Decide(w)) continue;
@@ -204,7 +206,7 @@ public partial class World
                     if (Orders.TryGetValue(j.From, out var order) && order.Recipe == j.Recipe && !order.Maintain)
                     {
                         order.Remaining -= j.Recipe.Output[j.Item];
-                        if (order.Remaining <= 0) Orders.Remove(j.From);
+                        if (order.Remaining <= 0) { Orders.Remove(j.From); Log?.Add(Elapsed, "completedOrder", w, j.Item); }
                     }
                     Release(w);
                     break;

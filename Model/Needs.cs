@@ -100,7 +100,7 @@ public partial class World
             var meal = options.Where(option => option.Outcome == "Eat").MaxBy(option => option.Score);
             if (meal != null)
             {
-                if (w.Step != Step.Idle) Release(w);
+                if (w.Step != Step.Idle) { Log?.Add(Elapsed, "cancelled", w, "urgent need"); Release(w); }
                 StartIntent(w, meal);
                 Choose(w, "Eat", "Urgent market purchase");
                 return true;
@@ -112,7 +112,7 @@ public partial class World
             if (urgent) w.Failure = "Food or bed unavailable";
             return false;
         }
-        if (w.Step != Step.Idle) Release(w);
+        if (w.Step != Step.Idle) { Log?.Add(Elapsed, "cancelled", w, "urgent need"); Release(w); }
         w.Reason = urgent ? "Urgent need" : "Rest between jobs";
         Choose(w, w.Activity, w.Reason);
         return true;

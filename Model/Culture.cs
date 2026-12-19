@@ -22,6 +22,7 @@ public partial class World
         int next = Math.Clamp(old + amount, -limit, limit);
         if (next == old) return;
         Reputation[faction] = next;
+        Log?.Add(Elapsed, "standing", w, reason, next - old);
         Events.Add(new(faction, next - old, reason, w.Stats.Name, Elapsed));
         if (Events.Count > 80) Events.RemoveAt(0);
         Reweight();
@@ -73,7 +74,7 @@ public partial class World
         Reweight();
     }
     int Wood(Room room) => room.Contents.Values.Distinct().Count(id => Data.Items.GetValueOrDefault(id)?.Material == "wood");
-    public Prospect Assess(Worker w, bool resident = false)
+    public Prospect Assess(Worker w, bool resident = false, bool explain = false)
     {
         var s = w.Stats;
         var f = Data.Factions[s.Faction];
@@ -105,6 +106,7 @@ public partial class World
             foreach (var (metric, min) in f.Minimum)
             {
                 if (metric == "level" && career.Site == null) continue;
+                if (explain && Log?.Detailed == true) Log.Add(Elapsed, "decision", w, $"Bed {bed.X},{bed.Y} {metric} {factors[metric]} needs {min}");
                 if (factors[metric] >= min) continue;
                 reason = metric == "level" ? $"Need {s.Interest} post L{min}" : $"Need {metric} {factors[metric]}/{min}";
                 break;
@@ -128,6 +130,7 @@ public partial class World
                 else if (reason == "Welcome" && score < 35) reason = "Low trust or living standards";
             }
             else if (w.Hunger >= 90 || score < 28) reason = w.Hunger >= 90 ? "Hungry - restore food" : "Poor living conditions";
+            if (explain && Log?.Detailed == true) Log.Add(Elapsed, "decision", w, $"Fit {score:F1} bed {bed.X},{bed.Y} {reason}");
             if (reason != "Welcome") score = Math.Min(20, score);
             if (best.Home == null || score > best.Score) best = new(bed, post, Math.Clamp(score, 0, 100), reason);
         }

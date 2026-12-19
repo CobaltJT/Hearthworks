@@ -80,6 +80,7 @@ public partial class World
         if (resource.Tool != null && !actor.Stats.Equipped.ContainsValue(resource.Tool)) return false;
         if (!actor.Bag.Add(resource.Item, resource.Count)) return false;
         if (resource.Regrow > 0) Depleted[c] = new(id, Elapsed + resource.Regrow);
+        Log?.Add(Elapsed, "gathered", actor as Worker, resource.Item, resource.Count);
         Train(actor, Role.Gather);
         Objects.Remove(c);
         dirtyPaths = true;

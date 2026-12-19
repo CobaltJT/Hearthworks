@@ -49,3 +49,8 @@ The baseline passed 22 simulation groups and three scene checks. The matching 10
 29–31. Extend catalog items and recipes. Derive room summaries on structural changes, bound garden queries, validate equipment at planning and execution.
 32–34. Sample periodic town metrics separately from weighted faction choice. Check concrete vacancies and posts on invitation. Track reputation events and sustained dissatisfaction, settle property on departure.
 35. Extend management and map inspection, migrate snapshots, adapt automatic recruitment fixtures to invitations, verify seeded distributions, conservation, and benchmark against Stage 4.
+
+## Stage 5.5
+36–38. Build deterministic scenario layouts using relative template operations and preflight footprints. Use the existing fixed 44×34 grid, with configurable active bounds. Share commands between a development-only Godot menu and the .NET test host.
+39. Use fixed 30 Hz development steps, real gameplay Tick, bounded UI time slices and version 4 saves for paused restoration. Keep transient execution reset semantics.
+40–42. Add a CLI entry point to Tests, scheduled assertions, invariant checks, structured reports, bounded event tracing and comparisons. Keep collection opt-in. Baseline Release society 100 averaged 0.137 ms/update on this worker.

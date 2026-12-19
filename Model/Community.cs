@@ -28,7 +28,7 @@ public partial class World
         var s = w.Stats;
         s.Clothing = Math.Max(0, s.Clothing - dt * .42f);
         s.Household = Math.Max(0, s.Household - dt * .6f);
-        float housing = w.Bed is Cell b && Rooms.FirstOrDefault(r => r.Cells.Contains(b)) is Room room ? Evaluate(room).Value : 10;
+        float housing = w.Bed is Cell b && interiors.TryGetValue(b, out var room) ? housingScores[room.Id] : 10;
         float target = housing * .55f + (100 - w.Hunger) * .2f + (s.Clothing + s.Household) * .08f +
             (s.LastMeal > 0 && Elapsed - s.LastMeal < 60 ? 6 : 0) + (s.LastRest > 0 && Elapsed - s.LastRest < 60 ? 8 : 0);
         s.Comfort += (Math.Clamp(target + (s.Culture - 50) * .2f, 0, 100) - s.Comfort) * Math.Min(1, dt * .1f);
@@ -66,6 +66,7 @@ public partial class World
     }
     bool UseGood(Actor a, string id, Cell c)
     {
+        Log?.Add(Elapsed, "consumed", a as Worker, id);
         Consumed[id] = Consumed.GetValueOrDefault(id) + 1;
         if (id == "shirt") a.Stats.Clothing = 100;
         else if (id == "soap") a.Stats.Household = 100;

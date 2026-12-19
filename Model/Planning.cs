@@ -45,7 +45,7 @@ public partial class World
     {
         var site = choice.Site!.Value;
         w.Intent = new(choice, Elapsed + Math.Max(12, TravelLimit * 1.5f));
-        if (choice.Partner == null && !Locked.Add(site)) { w.Intent = null; return; }
+        if (choice.Partner == null && !Locked.Add(site)) { Log?.Add(Elapsed, "reservationFailed", w, "counter"); w.Intent = null; return; }
         if ((choice.Partner == null || !w.Near(site)) && Route(Cell.At(w.Position), site) == null)
         {
             w.Mind.BlockedSite = site; w.Mind.SkipUntil = Elapsed + Data.Society.Retry * 2;

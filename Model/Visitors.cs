@@ -17,7 +17,7 @@ public partial class World
     }
 
     // Draw from reachable open perimeter cells, never from a bedroom.
-    internal Worker? Visit()
+    internal Worker? Visit(string? forced = null)
     {
         EvaluateTown();
         var rng = new Random(unchecked((Seed ?? 11) + serial * 997));
@@ -27,7 +27,7 @@ public partial class World
         if (entry == null) return null;
         var w = Guest(entry.Value, serial++);
         var s = w.Stats;
-        s.Origin = s.Faction = Sample(rng.NextDouble());
+        s.Origin = s.Faction = forced ?? Sample(rng.NextDouble());
         var profile = Data.Factions[s.Faction];
         s.Race = rng.Next(6) == 0 ? Data.Races.Keys.ElementAt(rng.Next(Data.Races.Count)) : profile.Race;
         var careers = Data.Society.Careers.Where(p => p.Value.Category == s.Favorite).ToArray();
@@ -36,7 +36,7 @@ public partial class World
         if (careers.Length > 0) s.Interest = careers[rng.Next(careers.Length)].Key;
         s.LeaveAt = Elapsed + Data.Culture.Visit;
         Initialize(w, serial);
-        Visitors.Add(w);
+        Visitors.Add(w); Log?.Add(Elapsed, "arrival", w, s.Faction);
         Announce($"{s.Name} / {s.Faction} visiting   [V]");
         arrival = Interval * (.75f + rng.NextSingle() * .5f);
         return w;
@@ -45,11 +45,11 @@ public partial class World
     {
         if (!Visitors.Contains(w) || !Player.Near(Cell.At(w.Position)) || Elapsed < w.Stats.RetryInvite || Elapsed >= w.Stats.LeaveAt) return false;
         EvaluateTown();
-        var offer = Assess(w);
+        var offer = Assess(w, false, true);
         w.Stats.RetryInvite = Elapsed + Data.Culture.Cooldown;
-        if (!offer.Accept) { Announce(offer.Reason); return false; }
+        if (!offer.Accept) { Log?.Add(Elapsed, "rejected", w, offer.Reason); Announce(offer.Reason); return false; }
         Cancel(w); w.Trail = null; w.Waypoint = null; w.Personal = null;
-        Visitors.Remove(w); Residents.Add(w);
+        Visitors.Remove(w); Residents.Add(w); Log?.Add(Elapsed, "recruited", w, w.Stats.Faction);
         w.Bed = offer.Home; w.Mind.Workplace = offer.Post;
         w.Mind.Profession = w.Stats.Interest;
         w.Mind.ProfessionalUntil = Elapsed + Data.Society.CareerInterval * Data.Factions[w.Stats.Faction].Commitment;
@@ -58,20 +58,21 @@ public partial class World
         Announce(w.Stats.Name + " joined");
         return true;
     }
-    void Depart(Worker w)
+    void Depart(Worker w, bool developer = false)
     {
         Cancel(w);
         if (w.Step != Step.Idle) Release(w);
         if (w.Intent != null) EndIntent(w);
+        Log?.Add(Elapsed, developer ? "devRemove" : Residents.Contains(w) ? "departure" : "expired", w, w.Stats.Faction);
         if (Residents.Remove(w))
         {
-            Adjust(w.Stats.Faction, -6, "Left: " + w.Stats.Concern, w);
+            if (!developer) Adjust(w.Stats.Faction, -6, "Left: " + w.Stats.Concern, w);
             Announce(w.Stats.Name + " left: " + w.Stats.Concern);
         }
         else
         {
             Visitors.Remove(w);
-            if (w.Stats.LastRest > 0 || w.Stats.Bonds.ContainsKey(Guid.Empty)) Adjust(w.Stats.Faction, 1, "Public hospitality", w);
+            if (!developer && (w.Stats.LastRest > 0 || w.Stats.Bonds.ContainsKey(Guid.Empty))) Adjust(w.Stats.Faction, 1, "Public hospitality", w);
         }
         w.Bed = w.Mind.Workplace = null;
         Grants.RemoveAll(g => g.Holder == w.Id);
@@ -87,7 +88,8 @@ public partial class World
     public void ReviewCulture(Worker w)
     {
         var s = w.Stats;
-        var opinion = Assess(w, true);
+        var opinion = Assess(w, true, true);
+        if (s.Concern != (opinion.Accept ? "" : opinion.Reason)) Log?.Add(Elapsed, "culture", w, opinion.Reason);
         s.Culture = opinion.Score;
         if (opinion.Accept) { s.UnhappySince = -1; s.Concern = ""; return; }
         s.Concern = opinion.Reason;
@@ -107,9 +109,9 @@ public partial class World
             foreach (var w in Residents.ToArray()) ReviewCulture(w);
         }
         if (serial == 0 && arrival == 0) arrival = Data.ArrivalSeconds;
-        if ((arrival -= dt) <= 0)
+        if (AutoVisits && (arrival -= dt) <= 0)
         {
-            if (Visit() == null) arrival = Data.Culture.MinInterval;
+            if (Visit(NextFaction) == null) arrival = Data.Culture.MinInterval; else NextFaction = null;
             arrival = Math.Clamp(arrival, Data.Culture.MinInterval, Data.Culture.MaxInterval);
         }
         for (int i = Visitors.Count - 1; i >= 0; i--)

@@ -1,0 +1,96 @@
+# Stage 5.5 developer guide
+
+Run these commands from the repository root with .NET 8. For the interactive tools set `GODOT` to the Godot 4.4.1 .NET executable as described in README.md.
+
+```bash
+dotnet build
+"$GODOT" --path . -- --dev
+"$GODOT" --path . -- --dev --scenario=mixed --seed=42
+```
+
+Without `--dev` the regular starting world, input and save slot are unchanged. Development mode starts paused on the scenario menu. Use the arrows, choose a seed or type `seed 42` in the console, then Start. The stress population button cycles 25, 50, 100 and 250. Reload recreates the active setup including its seed. Starting a new setup clears the session's named slots.
+
+## Quick workflows
+
+* **Housing experiment.** Start lab. Build → Next selects luxury. Toggle preview and click a green footprint. Red means the whole placement is rejected. Alternatively enter `template luxury 15 11`. Run `visitor Ashen`, `move v0 22 17`, then `invite v0`. Use V with the panel closed to inspect visitors before inviting. Run `demolish 19 12`, then `evaluate` and check V → Residents. Enter `reload` to reset. The lab has a small shared pantry at 0,0.
+* **Recovery experiment.** Start mixed. Press F5, enter `shortage` and `advance 3 days`. Inspect the event history and settlement. Press F9. Repeat with `shortage` and `items chest:9:29 bread 12` before advancing. Capture a named branch using `capture baseline` and restore with `restore baseline`.
+* **Trace a bottleneck.** Start industrial. Click a workshop tile in the developer panel, inspect input and output through M → Works, or use Inspect → Goals. Run `events decision` or `events Ada` to narrow recent evaluations. The event view retains 256 entries. Clear the filter with `events`.
+
+| Control | Effect |
+|---|---|
+| F1 | Toggle panel. Close to use ordinary interaction, V, H and M. |
+| Enter | Open console, type a command, press Enter to submit. Esc cancels typing. |
+| Space | Pause or resume. Cancels a running advance. |
+| F | Cycle 1×, 2×, 5×, 10×, 20× and maximum. Top strip shows measured speed. |
+| Time | One step, hour or day. Console also supports `advance 20 ticks`, `advance 2 seconds`, `advance 4 hours`, `advance 7 days`. |
+| F5 / F9 | Capture or replace the in-memory quick slot / restore and pause. |
+| Map click | Select coordinates for Stock or Build, or stamp the preview. |
+
+## Shared commands
+
+Use `dotnet run --project Tests -- --help` for the registry. In the panel cycle command hints or type `help order`. Arguments are space-separated. Identifiers are case sensitive. Actors are `player`, `r0`, `r1`, … for residents and `v0`, … for visitors in roster order. Indices change after departure or recruitment. Faction prefixes are Free, Verdant, Iron and Ashen. Races are Human, Elf, Dwarf and Infernal.
+
+| Syntax | Details |
+|---|---|
+| `visitor faction [race]`, `resident faction [race]` | Spawn a regular guest at the boundary or directly add a worker by the founder. |
+| `move actor x y`, `invite v0`, `remove actor` | Teleport to an open tile, issue a normal nearby invitation or release a character's assignments. Removal uses Returns and preserves ledger balances. |
+| `set actor stat value` | hunger, fatigue or comfort 0–100, strength, dexterity or endurance 1–5, or interest with an existing career such as Woodworker. Comfort changes naturally after editing. |
+| `skill actor role value` | Gather, Haul, Craft, Build or Farm, 0–10. |
+| `home r0 x y`, `hire r0 x y`, `goals r0` | Assign a reachable bed or open post, or release work and reconsider at the next decision opportunity. |
+| `items target item delta`, `clear target` | Signed stack edit or empty an inventory. Targets include actor bags, personal:r0, chest:9:29, in:2:29 and out:2:29. Reservations and capacity apply. |
+| `money actor delta`, `money town delta` | Adjust balance and issued supply. Unpaid commitments stay protected. |
+| `place id x y`, `demolish x y`, `complete x y` | Free instant placement, recovery into player inventory or completion of a blueprint with missing materials supplied. Range is bypassed. Empty and unlock busy sites first. |
+| `template name x y [turns] [crop]` | Upper-left origin, 0–3 clockwise quarter turns, default wheat. Example `template farm 5 5 1 greens`. |
+| `order x y product target [fixed]` | Set a maintained or fixed order with automatic dependencies. |
+| `supply x y`, `finish x y`, `cancel x y` | Inject missing batch inputs, perform a valid batch consuming inputs, or cancel the order and release involved tasks. Use `items out:2:29 plank 4` to inject output explicitly. |
+| `rep faction value`, `evaluate` | Bounded reputation, or recalculate conditions and review residents including pending departures. |
+| `arrivals on`, `arrivals off`, `next faction` | Resume or freeze the countdown, or force the next automatic visit. |
+| `shortage`, `audit` | Cancel affected storage work and remove shared food, or check invariants. |
+| `capture [name]`, `restore [name]`, `delete [name]`, `reload` | Manage slots or reconstruct the starting scenario. The default name is quick. |
+
+Scenario IDs are empty, lab, starter, agricultural, industrial, natural, prosperous, mixed, economic, crisis and stress. Templates include bedroom, luxury, workshop, bench, saw, mason, stove, kitchen, storage, garden, farm and shop. The four station IDs create specialized rooms. The luxury room combines the existing bed with high-value furnishings. The shop includes bread and an asking price.
+
+## Headless experiments
+
+The Tests executable compiles the same Model sources and needs no Godot or display. Use `--key=value` and quote arguments containing spaces. Examples run independently.
+
+```bash
+dotnet run -c Release --project Tests -- --headless --scenario=natural --seed=42,231 --days=7 --invite --sample=225 --out=reports/before
+dotnet run -c Release --project Tests -- --headless --scenario=natural --seed=42,231 --days=7 --invite --sample=225 '--cmd=rep Verdant 30' --out=reports/after
+python3 Tests/compare.py reports/before/42-results.json reports/after/42-results.json
+
+dotnet run -c Release --project Tests -- --headless --scenario=mixed --days=5 '--at=5400:shortage' --history=128 --sample=5400 --save=end.json --out=reports/mixed-test
+dotnet run -c Release --project Tests -- --headless --load=reports/mixed-test/end.json --hours=6 --report=continued.json
+"$GODOT" --path . -- --dev --snapshot="$PWD/reports/mixed-test/end.json"
+
+DOTNET_TieredCompilation=0 dotnet run -c Release --project Tests -- --headless --scenario=stress --population=100 --ticks=5400 --check=300 --report=stress.json
+```
+
+* Defaults are starter, seed 231 and 300 ticks. Set one of `--seconds`, `--hours`, `--days`, and optionally cap with `--ticks`. Durations round to the nearest 30 Hz step, minimum one. One default day is 180 game seconds. `--until=empty`, `visitor` or `produced` stops early after a tick. Ctrl+C requests cancellation.
+* `--start=3600` sets initial elapsed seconds. `--width` and `--height` restrict playable bounds with water within the fixed 44×34 grid. Use 8 or larger for lab. Populated layouts need room for their footprints. Stress supports 0–250 residents. Regular housing layouts support up to 23. `--population` replaces the scenario default.
+* Repeat `--cmd=...` at initialization. Repeat `--at=TICK:COMMAND` for operations after a positive run-relative tick. `--invite` tries once per uninvited visitor when near the founder, checked each simulated second. The default never invites. Edit catalog.json and rebuild for different balance values.
+* `--check=300` checks inventory, entity, ownership, accommodation, workplace, station, cargo, reservation and monetary consistency every 300 steps. Zero retains initialization and final checks. `--history=0` disables detailed history by default. `--sample=0` disables periodic samples. Set positive tick intervals for samples. Event filtering by category, character, faction and time is available through Diagnostics.Filter and the JSON Events records.
+* Reports default to reports/results.json. Use `--out` for the directory, `--report` and `--save` for filenames, or `--no-report`. Batches prefix filenames with the seed. Compare like durations, populations, hardware and tracing options. The report includes observed visitor fractions, point-in-time probabilities, cumulative event counts, initial/final summaries, samples, step and wall times. Forced guests also count as arrivals. Counters cover the whole experiment including operations before restoration. World metrics reset on restore. Idle time measures eligible jobless decision time. Inventory totals cover loose stacks including cargo and Returns. Placed objects and worn gear are separate. Transfer and recipe conservation are also exercised by targeted tests.
+* Successful execution exits 0, simulation or assertion failure 1, invalid invocation 2, cancellation 130. Failure reports include the exception and CLI context. The runner tries to write failure.json when a world exists. Reproduce with the printed command or load a structurally valid checkpoint with `--dev --snapshot=/absolute/path/failure.json`. Extinction from starvation can be a valid outcome.
+
+## Validation and extension
+
+```bash
+dotnet run -c Release --project Tests -- --profile=fast
+dotnet run -c Release --project Tests -- --profile=standard
+DOTNET_TieredCompilation=0 dotnet run -c Release --project Tests -- --profile=extended
+dotnet run -c Release --project Tests -- --headless --test=stock --seed=231 --history=128
+"$GODOT" --headless --script res://DevSmoke.gd -- --dev
+```
+
+Fast runs the earlier core checks and short cases, standard adds statistical checks and longer cases. Extended adds seeds 42 and 231, seven days mixed, thirty natural, ninety starter, a day with 100 workers and benchmarks. Legacy checks keep their original fixtures. Test IDs in Tests/Cases.cs select their own starting scenario. Standalone `--test` uses the full duration unless overridden. Stopping too early fails the case.
+
+* Add a Scenario descriptor and compose Place calls in Model/Scenarios.cs. Configure inventories, jobs and policies there. Call RebuildRooms before assigning beds and Audit before returning control. Use World.Generate for seeded terrain. No serialized starting files are required.
+* Extend Layout.Names and Layout.Create in Model/Templates.cs. Add relative parts before the common boundary and rotation pass. The entire rectangle must be free. Stamp registers buffers and containers, then rebuilds derived state once. Add a command to World.Help and World.Command for a new operation.
+* Add a ScenarioCase in Tests/Cases.cs with an ID, scenario, tick count, description and callback. Tick zero is setup. Use lab.Execute for scheduled changes, Expect for expected and actual values, and inspect live state to trigger on conditions. See interrupt for a reservation example. Use the stock and farming cases for quantitative conservation.
+
+## Timing and limitations
+
+Both developer paths call World.Tick at 30 Hz. The interactive loop spends about 12 ms per frame on steps before yielding. Slow hosts can fall behind. Ordinary player movement remains real-time input. Repeat automated experiments with identical catalog, build, seed, tick count and commands. GUIDs, wall timings, iteration ties and platform floating point may differ.
+
+Checkpoints wrap the existing version 4 save, tick index, setup, visitor enablement and forced next faction. Seed and visitor serial reproduce subsequent random draws where supported. Restore replaces the world between ticks, resets presentation and pauses the UI. Active paths, tasks, pending wage holds, reservations, interactions and queued player crafts reset. Physical cargo, buffers, standing orders and durable commitments survive. Carried goods follow normal recovery. Derived state is rebuilt and evaluation timers may fire earlier. External schedules, trace history and catalog data are outside the checkpoint. This is a safe restart point with no bitwise replay guarantee.

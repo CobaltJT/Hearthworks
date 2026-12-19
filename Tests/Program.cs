@@ -9,8 +9,9 @@ static void Check(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 var data = Catalog.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "catalog.json")));
+if (args.Contains("--headless") || args.Contains("--help")) { try { Environment.ExitCode = Runner.Run(data, args); } catch (Exception e) { Console.Error.WriteLine(e.Message); Environment.ExitCode = 2; } return; }
 if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(data); return; }
-IdentityChecks.Run(data);
+if (!args.Contains("--profile=fast")) IdentityChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -462,3 +463,4 @@ Sim(workshop, 24);
 Check(workshop.Stock("plank") == 6 && workshop.Stock("wood") == 1 && workshop.Orders.Count == 1, "unique demand order after load");
 Console.WriteLine("PASS assigned operator, skill effect and demand order continuity");
 SocietyChecks.Run(data);
+if (args.FirstOrDefault(x => x.StartsWith("--profile=")) is string profile) Environment.ExitCode = Cases.Profile(data, profile[10..]);

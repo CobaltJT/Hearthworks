@@ -50,7 +50,7 @@ public partial class World
     void Choose(Worker w, string goal, string why)
     {
         var mind = w.Mind;
-        if (mind.Goal != goal) mind.Note(Elapsed, goal);
+        if (mind.Goal != goal) { mind.Note(Elapsed, goal); Log?.Add(Elapsed, "decision", w, $"{goal}: {why}"); }
         mind.Goal = goal; mind.Why = why;
     }
     void Initialize(Worker w, int index)

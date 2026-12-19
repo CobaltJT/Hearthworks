@@ -51,6 +51,7 @@ public partial class World
         (from == TownId ? AvailableFunds : Money.Get(from).Balance) >= price && Money.Get(to).Balance <= int.MaxValue - price;
     void Post(Guid from, Guid to, int price, string purpose, string item = "")
     {
+        Log?.Add(Elapsed, "transaction", null, purpose); Log?.Add(Elapsed, "payment", null, purpose, price);
         var sender = Money.Get(from); var receiver = Money.Get(to);
         sender.Balance -= price; receiver.Balance += price;
         sender.Spent += price; receiver.Income += price;
@@ -74,6 +75,7 @@ public partial class World
     }
     void Pay(Worker w)
     {
+        Log?.Add(Elapsed, "completed", w, w.Step.ToString());
         var owed = w.Due; w.Due = 0;
         if (owed > 0 && CanPay(TownId, w.Id, owed))
         {
@@ -96,7 +98,7 @@ public partial class World
         else list[id] = price;
         return true;
     }
-    bool Rejected(string reason) { TradeError = reason; return false; }
+    bool Rejected(string reason) { Log?.Add(Elapsed, "tradeFailed", null, reason); TradeError = reason; return false; }
 
     // All settlement stalls use the public treasury. No balance changes until the physical transfer succeeds.
     public bool Trade(Actor a, Cell c, string id, bool buy)

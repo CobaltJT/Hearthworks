@@ -17,6 +17,7 @@ public partial class World
     public List<Garden> Gardens = new();
     public Dictionary<Cell, int> Green = new();
     public Dictionary<Room, Furnishing> Furniture = new();
+    readonly Dictionary<int, int> housingScores = new();
     readonly Dictionary<Cell, Room> interiors = new();
     readonly Dictionary<Cell, int> levels = new();
     public Furnishing Inspect(Room room)
@@ -39,10 +40,11 @@ public partial class World
         interiors.TryGetValue(c, out var room) && Furniture[room].Equipment.Contains(r.Tool));
     void Survey()
     {
-        Furniture.Clear(); interiors.Clear(); levels.Clear();
+        housingScores.Clear(); Furniture.Clear(); interiors.Clear(); levels.Clear();
         foreach (var room in Rooms)
         {
             Furniture[room] = Inspect(room);
+            housingScores[room.Id] = Evaluate(room).Value;
             foreach (var c in room.Cells) interiors[c] = room;
         }
         foreach (var site in Stations.Keys) levels[site] = Specialization(site);
