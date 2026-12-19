@@ -8,6 +8,9 @@ public record Gear(string Slot, float Bonus);
 public record Rules(float DaySeconds, float Practice, int AttributeMax);
 public class Profile
 {
+    public string Race = "Human", Origin = "Free Marches", Faction = "Free Marches", Existence = "Living", Interest = "Laborer";
+    public float LeaveAt, RetryInvite, Culture = 50, UnhappySince = -1;
+    public string Concern = "";
     public Mind Mind = new();
     public Dictionary<Guid, Bond> Bonds = new();
     public int Strength = 1, Dexterity = 1, Endurance = 1;
@@ -49,12 +52,11 @@ public partial class World
         if (gear.Slot == "carrying") a.Bag.Capacity += (int)gear.Bonus;
         return true;
     }
-    Worker Recruit(Cell spawn, Cell bed)
+    Worker Guest(Cell spawn, int n)
     {
-        int n = Residents.Count;
         var random = new Random(unchecked((Seed ?? 1) + n * 113));
         int Roll() => random.Next(1, Data.Rules.AttributeMax + 1);
-        var w = new Worker(spawn.Center) { Bed = bed };
+        var w = new Worker(spawn.Center);
         w.Stats = new()
         {
             Name = new[] { "Ada", "Finn", "Ivo", "Luz", "Noa", "Rue" }[n % 6] + " " + (n + 1),

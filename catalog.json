@@ -35,11 +35,17 @@
     },
     "bed": {
       "Name": "Bed",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 6,
+      "Comfort": 5
     },
     "chest": {
       "Name": "Chest",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 4,
+      "Comfort": 0
     },
     "mason": {
       "Name": "Stone shop",
@@ -58,11 +64,17 @@
     },
     "chair": {
       "Name": "Chair",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 3,
+      "Comfort": 4
     },
     "table": {
       "Name": "Table",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 4,
+      "Comfort": 2
     },
     "saw": {
       "Name": "Woodshop",
@@ -121,11 +133,124 @@
     },
     "lamp": {
       "Name": "Lamp",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "stone",
+      "Value": 6,
+      "Comfort": 1
     },
     "cabinet": {
       "Name": "Cabinet",
-      "Layer": "object"
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 6,
+      "Comfort": 2
+    },
+    "seat": {
+      "Name": "Carved seat",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 12,
+      "Comfort": 7,
+      "Decor": 5,
+      "Supports": null,
+      "Nature": 0
+    },
+    "planter": {
+      "Name": "Planter",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 9,
+      "Comfort": 1,
+      "Decor": 4,
+      "Supports": null,
+      "Nature": 3
+    },
+    "hedge": {
+      "Name": "Hedge",
+      "Layer": "object",
+      "Material": "leaf",
+      "Value": 4,
+      "Comfort": 0,
+      "Decor": 2,
+      "Supports": null,
+      "Nature": 2
+    },
+    "rack": {
+      "Name": "Tool rack",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 8,
+      "Comfort": 0,
+      "Decor": 0,
+      "Supports": {
+        "bench": 1,
+        "saw": 1,
+        "mason": 1,
+        "stove": 1
+      },
+      "Nature": 0
+    },
+    "jig": {
+      "Name": "Saw jig",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 13,
+      "Comfort": 0,
+      "Decor": 0,
+      "Supports": {
+        "bench": 2,
+        "saw": 2
+      },
+      "Nature": 0
+    },
+    "wheel": {
+      "Name": "Grindstone",
+      "Layer": "object",
+      "Material": "stone",
+      "Value": 16,
+      "Comfort": 0,
+      "Decor": 0,
+      "Supports": {
+        "mason": 2,
+        "stove": 2
+      },
+      "Nature": 0
+    },
+    "kit": {
+      "Name": "Precision kit",
+      "Layer": "object",
+      "Material": "stone",
+      "Value": 18,
+      "Comfort": 0,
+      "Decor": 0,
+      "Supports": {
+        "bench": 2,
+        "saw": 2,
+        "mason": 2,
+        "stove": 2
+      },
+      "Nature": 0
+    },
+    "ornate": {
+      "Name": "Ornate case",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 44,
+      "Comfort": 5,
+      "Decor": 12,
+      "Supports": null,
+      "Nature": 0
+    },
+    "rug": {
+      "Name": "Silk rug",
+      "Layer": "object",
+      "Material": "cloth",
+      "Value": 26,
+      "Comfort": 9,
+      "Decor": 8,
+      "Supports": null,
+      "Nature": 0,
+      "Walkable": true
     }
   },
   "Recipes": [
@@ -474,6 +599,120 @@
       },
       "Seconds": 1,
       "Station": null
+    },
+    {
+      "Input": {
+        "plank": 4
+      },
+      "Output": {
+        "seat": 1
+      },
+      "Seconds": 2,
+      "Station": "saw",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "plank": 2,
+        "berry": 1
+      },
+      "Output": {
+        "planter": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "wood": 1,
+        "berry": 2
+      },
+      "Output": {
+        "hedge": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "plank": 4
+      },
+      "Output": {
+        "rack": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "plank": 5,
+        "stone": 2
+      },
+      "Output": {
+        "jig": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "block": 2
+      },
+      "Output": {
+        "wheel": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "block": 3,
+        "plank": 3
+      },
+      "Output": {
+        "kit": 1
+      },
+      "Seconds": 2,
+      "Station": "mason",
+      "Level": 0,
+      "Tool": null
+    },
+    {
+      "Input": {
+        "plank": 10,
+        "block": 3
+      },
+      "Output": {
+        "ornate": 1
+      },
+      "Seconds": 2,
+      "Station": "saw",
+      "Level": 2,
+      "Tool": "jig"
+    },
+    {
+      "Input": {
+        "cloth": 3,
+        "thread": 2
+      },
+      "Output": {
+        "rug": 1
+      },
+      "Seconds": 2,
+      "Station": "bench",
+      "Level": 1,
+      "Tool": null
     }
   ],
   "SleepSeconds": 5,
@@ -501,7 +740,7 @@
         "table"
       ],
       [
-        "chair"
+        "chair", "seat"
       ]
     ],
     "Storage room": [
@@ -511,7 +750,7 @@
     ],
     "Common room": [
       [
-        "chair"
+        "chair", "seat"
       ],
       [
         "lamp"
@@ -677,6 +916,94 @@
         "Tool": "pack",
         "Interest": 1
       }
+    }
+  },
+  "Races": {
+    "Human": 1,
+    "Elf": 0.91,
+    "Dwarf": 1.08,
+    "Infernal": 0.96
+  },
+  "Culture": {
+    "MinInterval": 14,
+    "MaxInterval": 38,
+    "Visit": 64,
+    "Grace": 180,
+    "Floor": 0.5,
+    "Limit": 50,
+    "Radius": 6,
+    "Levels": [
+      0,
+      1,
+      3,
+      5
+    ],
+    "Review": 5,
+    "Cooldown": 5,
+    "GardenArea": 4,
+    "GardenOpen": 2,
+    "GardenPlants": 2
+  },
+  "Factions": {
+    "Free Marches": {
+      "Race": "Human",
+      "Values": "Freedom, property and opportunity",
+      "Base": 35,
+      "Weights": {
+        "hardship": -28,
+        "comfort": 5
+      },
+      "Minimum": {},
+      "Commitment": 1
+    },
+    "Verdant Covenant": {
+      "Race": "Elf",
+      "Values": "Preservation, harmony and stability",
+      "Base": 4,
+      "Weights": {
+        "wood": 8,
+        "garden": 38,
+        "nature": 18,
+        "hardship": -4
+      },
+      "Minimum": {
+        "wood": 2,
+        "garden": 25,
+        "nature": 25
+      },
+      "Commitment": 1
+    },
+    "Iron Compact": {
+      "Race": "Dwarf",
+      "Values": "Duty, tradition and craftsmanship",
+      "Base": 5,
+      "Weights": {
+        "level": 35,
+        "capacity": 15,
+        "variety": 10,
+        "hardship": -3
+      },
+      "Minimum": {
+        "level": 2
+      },
+      "Commitment": 2
+    },
+    "Ashen Dominion": {
+      "Race": "Infernal",
+      "Values": "Ambition, wealth and hierarchy",
+      "Base": 3,
+      "Weights": {
+        "size": 15,
+        "value": 28,
+        "prosperity": 20,
+        "wage": 10,
+        "hardship": -3
+      },
+      "Minimum": {
+        "size": 9,
+        "value": 55
+      },
+      "Commitment": 1
     }
   }
 }

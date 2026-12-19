@@ -81,7 +81,8 @@ public partial class World
         foreach (var (c, site) in Depleted.ToArray())
         {
             if (site.Due > Elapsed || At(c) != null || Floors.Contains(c) || Plans.ContainsKey(c) || Fields.ContainsKey(c) ||
-                Locked.Contains(c) || Touches(Player.Position, c) || Residents.Any(w => Touches(w.Position, c))) continue;
+                Locked.Contains(c) || Touches(Player.Position, c) || Residents.Concat(Visitors).Any(w => Touches(w.Position, c))) continue;
+            dirtyPaths = true;
             Objects[c] = site.Id; Depleted.Remove(c);
             foreach (var room in Rooms.Where(r => r.Cells.Contains(c))) room.Contents[c] = site.Id;
         }

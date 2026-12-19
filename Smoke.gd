@@ -112,10 +112,27 @@ func run():
                 click(995, 285)
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
-        if snapshot.Version != 3 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
+        if snapshot.Version != 4 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
             return fail("Job offer and council mode")
         key(KEY_F9)
         print("PASS society pages, employment offer and council policy")
+        key(KEY_V)
+        for i in range(9):
+            await process_frame
+            await process_frame
+            click(975+105*(i%3), 70+45*floori(i/3.0))
+            if i == 3:
+                await process_frame
+                await process_frame
+                click(990,370)
+                click(320,445)
+                click(460,530)
+        key(KEY_F5)
+        snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
+        if snapshot.Culture.Gardens.size() != 1:
+            return fail("Garden drawing")
+        key(KEY_F9)
+        print("PASS identity pages and garden persistence")
     quit()
 
 func fail(reason):

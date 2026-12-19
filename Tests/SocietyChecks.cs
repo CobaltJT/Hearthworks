@@ -95,7 +95,8 @@ static class SocietyChecks
     }
     public static void Run(Catalog data)
     {
-        Endurance(data);
+        // Fixed population workload intentionally runs without housing.
+        Endurance(data with { Culture = data.Culture with { Grace = 1500 } });
         var controlled = Village(data);
         controlled.Policy.Recruit = false;
         controlled.Policy.Mode = Control.Managed;
@@ -232,6 +233,8 @@ static class SocietyChecks
             }
         projects.Player.Position = center.Center;
         Put(projects, new(22, 18), "bed");
+        var guest = projects.Visit()!; guest.Stats.Faction = "Free Marches"; guest.Position = center.Center;
+        Check(projects.Invite(guest), "invite proposer");
         RunFor(projects, 75);
         Check(projects.Petitions.Count == 1 && !projects.Plans.Any(), "proposal awaits consent");
         var permitted = World.Load(data, projects.Save());

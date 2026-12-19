@@ -42,7 +42,7 @@ public partial class World
             var role = job.Category;
             if (w.Priority(role) == 0) return -100;
             return job.Interest + w.Stats.Skills[(int)role] * 2 + (w.Stats.Favorite == role ? 7 : 0) +
-                (name == mind.Profession ? 2 : 0) + (role == Role.Farm && Fields.Count > 0 || role == Role.Build && Plans.Count > 0 ? 4 : 0);
+                (name == mind.Profession ? 2 : 0) + (name == w.Stats.Interest ? 3 * Data.Factions[w.Stats.Faction].Commitment : 0) + (role == Role.Farm && Fields.Count > 0 || role == Role.Build && Plans.Count > 0 ? 4 : 0);
         }
         var best = "Laborer";
         float score = -1;
@@ -65,7 +65,7 @@ public partial class World
         if (mind.Profession != best || mind.Workplace != target)
             mind.Note(Elapsed, best + (target == null ? " freelance" : " hired"));
         mind.Workplace = target; mind.Profession = best;
-        mind.ProfessionalUntil = Elapsed + (target == null ? Data.Society.Interval * 3 : Data.Society.CareerInterval);
+        mind.ProfessionalUntil = Elapsed + (target == null ? Data.Society.Interval * 3 : Data.Society.CareerInterval * Data.Factions[w.Stats.Faction].Commitment);
     }
 
     bool Contract(Worker w, Job job) => w.Mind.Workplace is Cell site && Openings.TryGetValue(site, out var post) &&

@@ -9,7 +9,8 @@ static void Check(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 var data = Catalog.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "catalog.json")));
-if (args.Contains("--benchmark")) { Benchmark.Run(data); return; }
+if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(data); return; }
+IdentityChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -93,6 +94,13 @@ Check(w.Transfer(chest, "berry", true, 8), "food deposit");
 Wait(data.ArrivalSeconds - .2f);
 Check(w.Residents.Count == 0, "delay");
 Wait(.5f);
+void WelcomeGuest(World town)
+{
+    var visitor = town.Visitors.FirstOrDefault() ?? town.Visit()!;
+    visitor.Stats.Faction = "Free Marches"; visitor.Position = town.Player.Position;
+    Check(town.Invite(visitor), "explicit invitation " + town.Assess(visitor).Reason);
+}
+WelcomeGuest(w);
 var worker = w.Residents.Single();
 Check(worker.Bed == bed, "arrival");
 Check(w.Transfer(chest, "wood", true, 12), "deposit");
@@ -117,7 +125,8 @@ Check(w.Configure(bench, plank, 4, false), "fixed order");
 Wait(1);
 Check(w.Residents.All(r => r.Step == Step.Idle), "no inputs");
 Check(w.Transfer(chest, "wood", true, 2), "restock wood");
-Wait(.7f);
+// Observe the first reservation, even when a short haul finishes within 0.7s.
+for (int tick = 0; tick < 35 && !w.Locked.Contains(bench); tick++) w.Tick(.02f);
 Check(w.Residents.Count(r => r.Step != Step.Idle) == 1 && !w.Remove(bench), "exclusive reservation");
 Wait(20);
 Check(w.Stock("plank") == 24 && !w.Orders.Any() && w.Locked.Count == 0, "fixed quantity");
@@ -280,6 +289,7 @@ for (int x = 20; x <= 23; x++)
     }
 Check(village.Beds.Count == 2, "shared bedroom");
 village.Configure(stove, RecipeFor("meal"), 4, true);
+WelcomeGuest(village); WelcomeGuest(village);
 Sim(village, 35);
 Check(village.Residents.Count == 2 && village.Stock("meal") == 4 && village.Stock("berry") == 6 &&
     village.Stock("wood") == 3, "two residents and mixed inputs");
@@ -408,7 +418,7 @@ var migrated = World.Load(data, legacy.ToJsonString());
 Check(migrated.Seed == null && migrated.Player.Bag["wood"] == 16 && migrated.Fields.Count == 0, "v1 migration");
 Console.WriteLine("PASS tool gates, equipment conservation and v1 migration");
 
-var renewable = World.Generate(data, 123);
+var renewable = World.Generate(data with { Culture = data.Culture with { Grace = 500 } }, 123); // isolated field without housing
 Put(renewable, chest, "chest");
 renewable.Chests[chest].Add("pip", 1);
 renewable.Designate(field, "greens");

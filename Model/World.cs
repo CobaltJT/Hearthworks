@@ -82,6 +82,7 @@ public partial class World
         if (resource.Regrow > 0) Depleted[c] = new(id, Elapsed + resource.Regrow);
         Train(actor, Role.Gather);
         Objects.Remove(c);
+        dirtyPaths = true;
         Gathering.Remove(c);
         foreach (var room in Rooms) room.Contents.Remove(c);
         return true;

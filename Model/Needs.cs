@@ -20,7 +20,7 @@ public partial class World
     public int Food => Foods.Sum(Stock);
     bool PersonalTime(Worker w, float dt)
     {
-        w.Hunger = Math.Min(100, w.Hunger + dt * .65f);
+        w.Hunger = Math.Min(100, w.Hunger + dt * .65f * Data.Races[w.Stats.Race]);
         w.Fatigue = Math.Min(100, w.Fatigue + dt * .45f / (1 + .08f * (w.Stats.Endurance - 1)));
         AdjustComfort(w, dt);
         w.CheckNeeds -= dt;
@@ -86,9 +86,12 @@ public partial class World
                 if (w.Personal != null) break;
             }
             if (Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
+                foreach (var c in Green.Keys.SelectMany(tile => tile.Neighbors()))
+                    if (At(c) is "seat" or "chair" && Access(w, c) && Available(c)) { w.Personal = c; w.Activity = "Sit"; break; }
+            if (Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
                 foreach (var room in Rooms.Where(r => r.Roles.Contains("Common room") || r.Roles.Contains("Dining room")))
                     foreach (var (site, id) in room.Contents)
-                        if (id == "chair" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
+                        if (id is "chair" or "seat" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
         }
         if (urgent && w.Personal == null && Independent && w.Hunger >= 80 && Elapsed >= w.Mind.FailedUntil && Shops.Count > 0)
         {

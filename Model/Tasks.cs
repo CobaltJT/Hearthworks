@@ -12,6 +12,8 @@ public partial class Worker
     public Step Step;
     public Cell Target, Store;
     public Cell? Waypoint;
+    internal Stack<Cell>? Trail;
+    internal Cell? Destination;
     public Job? Job;
     public int[] Priorities = { 2, 2, 2, 2, 2 };
     public Craft? Action;
@@ -24,18 +26,27 @@ public partial class World
     public HashSet<Cell> Gathering = new();
 
     // Return the first step to an open tile beside the interaction target.
-    public Cell? Route(Cell from, Cell target)
+    public Cell? Route(Cell from, Cell target, Stack<Cell>? trail = null)
     {
         using var sample = Metrics.Navigate.Measure();
         var queue = new Queue<Cell>();
-        var first = new Dictionary<Cell, Cell> { { from, from } };
+        var previous = new Dictionary<Cell, Cell> { { from, from } };
         queue.Enqueue(from);
         while (queue.TryDequeue(out var c))
         {
             foreach (var n in c.Neighbors())
             {
-                if (n == target) return first[c];
-                if (Open(n) && first.TryAdd(n, c == from ? n : first[c])) queue.Enqueue(n);
+                if (n == target)
+                {
+                    if (c == from) return from;
+                    while (previous[c] != from)
+                    {
+                        trail?.Push(c);
+                        c = previous[c];
+                    }
+                    return c;
+                }
+                if (Open(n) && previous.TryAdd(n, c)) queue.Enqueue(n);
             }
         }
         return null;
@@ -48,13 +59,15 @@ public partial class World
             w.Waypoint = here;
         if (w.Waypoint == null)
         {
-            var next = Route(here, goal);
+            if (w.Destination != goal) w.Trail?.Clear();
+            w.Destination = goal;
+            var next = w.Trail != null && w.Trail.TryPop(out var pointOnPath) ? pointOnPath : Route(here, goal, w.Trail);
             if (next == null) { Fail(w, "Route blocked"); return false; }
             if (next == here) return true;
             w.Waypoint = next;
         }
         var point = w.Waypoint.Value;
-        if (!Open(point)) { Fail(w, "Route blocked"); return false; }
+        if (!Open(point)) { w.Trail?.Clear(); Fail(w, "Route blocked"); return false; }
         var delta = point.Center - w.Position;
         float speed = dt * 3.6f;
         if (delta.Length() <= speed)

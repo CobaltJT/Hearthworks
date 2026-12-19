@@ -38,9 +38,10 @@ public partial class World
     Society SocietyState() => new(Policy, Money, Grants, Petitions, Openings.Values.ToArray(), Shops.ToArray(),
         Residents.ToDictionary(w => w.Id, w => Pack.Capture(w.Effects)));
 
+    record IdentityState(Person[] Guests, Pack[] Personal, List<Garden> Gardens, Dictionary<string, int> Reputation, List<Standing> History, int Serial, Pack Returned);
     record Snapshot(int Version, Structure[] Objects, Cell[] Floors, Cell[] Closed, Cell[] Gathering,
         Person Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
-        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null);
+        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null, IdentityState? Culture = null);
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
 
     public string Save()
@@ -57,15 +58,16 @@ public partial class World
         var orders = Orders.Select(p => new Pending(p.Key, p.Value.Recipe.Product, p.Value.Target,
             p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
         var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
-        return JsonSerializer.Serialize(new Snapshot(3, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
-            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState()), Options);
+        return JsonSerializer.Serialize(new Snapshot(4, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
+            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
+            new(Visitors.Select(Capture).ToArray(), Visitors.Select(v => Pack.Capture(v.Effects)).ToArray(), Gardens, Reputation, Events, serial, Pack.Capture(LostAndFound))), Options);
     }
 
     // Only durable state survives. Carried goods are returned by the normal recovery job.
     public static World Load(Catalog catalog, string json)
     {
         var save = JsonSerializer.Deserialize<Snapshot>(json, Options);
-        if (save?.Version is not (1 or 2 or 3)) throw new InvalidDataException("Unsupported save version");
+        if (save?.Version is not (1 or 2 or 3 or 4)) throw new InvalidDataException("Unsupported save version");
         var w = new World(catalog)
         {
             Floors = new(save.Floors),
@@ -106,7 +108,7 @@ public partial class World
                 w.Fields[bed.Site] = bed.Plot;
             }
         }
-        if (save.Version == 3)
+        if (save.Version >= 3)
         {
             var state = save.Society ?? throw new InvalidDataException("Missing society");
             w.Policy = state.Policy; w.Money = state.Money; w.Grants = state.Grants; w.Petitions = state.Projects;
@@ -116,8 +118,17 @@ public partial class World
                 w.Money.Accounts.Values.Any(a => a.Balance < 0) || w.AvailableFunds < 0)
                 throw new InvalidDataException("Inconsistent currency ledger");
         }
+        if (save.Version == 4)
+        {
+            var state = save.Culture ?? throw new InvalidDataException("Missing identity");
+            w.Gardens = state.Gardens; w.Reputation = state.Reputation; w.Events = state.History; w.serial = state.Serial;
+            w.LostAndFound = state.Returned.Restore();
+            foreach (var (a, pack) in state.Guests.Zip(state.Personal))
+                w.Visitors.Add(new(a.Position) { Id = a.Id, Stats = a.Stats!, Bag = a.Bag.Restore(), Effects = pack.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Priorities = a.Priorities });
+        }
         w.Changed();
-        w.arrival = save.Arrival;
+        w.EvaluateTown();
+        w.arrival = save.Version == 4 ? save.Arrival : 0;
         return w;
     }
 }

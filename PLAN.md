@@ -43,3 +43,9 @@ The baseline passed 22 simulation groups and three scene checks. The matching 10
 24. Use normal orders and blueprints for reviewed projects and bound generation per person.
 25. Put policy switches on the same scheduling path. Mixed is the default.
 26. Persist durable commitments in version 3 and release transient claims. Exercise long-running failure and recovery cases, add instrumentation and compare the same benchmark.
+
+## Stage 5 implementation plan
+27–28. Keep Worker identity and Profile across a separate visitor roster and explicit invitation. Replace bed-triggered spawning. Only residents enter the existing job planner.
+29–31. Extend catalog items and recipes. Derive room summaries on structural changes, bound garden queries, validate equipment at planning and execution.
+32–34. Sample periodic town metrics separately from weighted faction choice. Check concrete vacancies and posts on invitation. Track reputation events and sustained dissatisfaction, settle property on departure.
+35. Extend management and map inspection, migrate snapshots, adapt automatic recruitment fixtures to invitations, verify seeded distributions, conservation, and benchmark against Stage 4.

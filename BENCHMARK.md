@@ -61,3 +61,33 @@ Cumulative elapsed milliseconds during the society workload follow. Goal evaluat
 | 100 | 1.769 | 0.023 | 0.413 | 0.019 | 0.010 | 0.040 |
 
 At 100 residents the existing job search still dominated at 12.05 ms total, including 8.17 ms of production planning. The measurements do not justify replacing the scheduler. The console tests separately run seven 1,200-second scenarios with a midpoint reload, tracking money, stock, reservations, bounded logs, occupation changes and recovery from shortages.
+
+## Stage 5 · Settlement identity
+
+The Release benchmark command above now also runs 1,000 calls after 30 warmup calls per operation in scenario F. Mean microseconds per call were 97.31 for town attractiveness, 4.36 for one environment query, 17.56 for a furniture summary, 1.55 for station specialization, 102.63 for an invitation evaluation across available homes and 19.71 for a resident review. The invitation benchmark includes vacancy, profession, reachability, food and furnishing checks. These figures use warm connectivity and room caches.
+
+Mean update milliseconds on this cloud instance, same command before and after the changes.
+
+| NPCs | Original Stage 4 | Original Stage 5 | Society Stage 4 | Society Stage 5 |
+|---:|---:|---:|---:|---:|
+|10|0.036|0.018|0.040|0.015|
+|25|0.045|0.025|0.086|0.026|
+|50|0.071|0.048|0.114|0.041|
+|100|0.173|0.075|0.362|0.087|
+
+Single-run wall times vary considerably with host load. Avoid inferring a general speedup. At 100 residents the society workload allocated 11.4 MiB versus 11.5 previously over 300 ticks. An earlier Stage 5 run with repeated route searches used 12.5 MiB. Visitors now retain their remaining route until blocked or redirected. The short workload contains no residences. The mixed-layout measurements above cover home assessment separately.
+
+### Balance
+
+Run `dotnet run --project Tests`. Seed 171 drives 50,000 samples per fixed town through the same weighted selector as live visits. Each pair is predicted / observed percent conditional on arrival. The interval column is the base spacing before jitter and clamping. The test allows one percentage point absolute error and requires all four groups to appear.
+
+| Town | Seconds | Marches | Covenant | Compact | Dominion |
+|---|---:|---:|---:|---:|---:|
+| A basic |24.1|64.4 / 64.2|12.3 / 12.6|8.5 / 8.3|14.8 / 15.0|
+| B garden |24.1|37.9 / 37.8|48.4 / 48.5|5.0 / 5.0|8.7 / 8.7|
+| C industry |20.2|25.2 / 25.4|6.9 / 6.8|37.5 / 37.4|30.4 / 30.5|
+| D prosperity |18.8|28.6 / 28.5|6.5 / 6.5|14.7 / 14.7|50.2 / 50.4|
+| E decline |38.0|56.7 / 56.7|13.8 / 13.7|9.1 / 9.2|20.5 / 20.4|
+| F mixed |18.8|17.1 / 16.7|23.2 / 23.2|27.1 / 27.3|32.6 / 32.8|
+
+Legacy fixed-population endurance and isolated farming workloads use extended grace periods because they omit housing. Scenario E exercises departure with the production default. Existing recruitment fixtures now invite guests explicitly.

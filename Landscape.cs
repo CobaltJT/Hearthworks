@@ -65,6 +65,11 @@ public partial class Main
                     Rect(-22, -21, 44, 43, "455557");
                     for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) Rect(-21 + j * 22, -20 + i * 14, 20, 12, i == 0 ? "b6bca9" : "808c87");
                     break;
+                case "hedge": case "planter": Rect(-13, 2, 26, 15, "b27650"); Dot(-7, -8, 12, "62893b"); Dot(6, -6, 12, "96bf58"); Dot(4, -11, 4, "fff5aa"); break;
+                case "rug": Rect(-20, -19, 40, 38, "994968"); Rect(-16, -15, 32, 30, "cb9268"); break;
+                case "ornate": Rect(-18, -16, 36, 32, "9a5134"); Rect(-18, -6, 36, 5, "ffd15f"); Dot(0, 0, 5, "ffdb72"); break;
+                case "rack": case "jig": case "kit": case "wheel": Rect(-18, -16, 36, 32, "45565b"); TextAt(p.X - 15, p.Y + 4, world.At(cell)!, 11, Gold); break;
+                case "seat":
                 case "chair":
                     Rect(-12, -16, 24, 32, "644734"); Rect(-10, -5, 20, 18, "d09258"); break;
                 case "table":
@@ -130,17 +135,19 @@ public partial class Main
             DrawCircle(p + new V(-4, -5), 1.6f, Ink("362a25")); DrawCircle(p + new V(4, -5), 1.6f, Ink("362a25"));
         }
         foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
+        foreach (var guest in world.Visitors) { var spot = Origin + Screen(guest.Position); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
         Person(new(464, 400), "ffb649");
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
-        if (debug || tab == "Manage" && section is "Land" or "Groves")
+        if (debug || tab == "Manage" && section is "Land" or "Groves" or "Gardens")
         {
             void Outline(Cell a, Cell b, string color)
             {
                 V top = Pos(new Cell(System.Math.Min(a.X, b.X), System.Math.Min(a.Y, b.Y))) - new V(22, 22);
                 DrawRect(new(top, new V((System.Math.Abs(a.X - b.X) + 1) * Tile, (System.Math.Abs(a.Y - b.Y) + 1) * Tile)), Ink(color), false, 2);
             }
+            foreach (var garden in world.Gardens) Outline(garden.A, garden.B, "b7e873");
             foreach (var g in world.Groves) Outline(g.A, g.B, g.Enabled ? "e3f0aa" : "9b8176");
-            if (corner is Cell first && tab == "Manage" && section == "Land") Outline(first, Target, "ffffff");
+            if (corner is Cell first && tab == "Manage" && section is "Land" or "Gardens") Outline(first, Target, "ffffff");
         }
         if (pin is Cell waypoint)
         {

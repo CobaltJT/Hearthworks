@@ -29,14 +29,15 @@ public partial class World
     partial void Changed()
     {
         using var sample = Metrics.Detect.Measure();
+        dirtyPaths = true;
         Rooms = new RoomDetector(this).Detect();
+        Survey();
         Beds.Clear();
         foreach (var room in Rooms.Where(r => r.Bedroom))
             foreach (var (cell, id) in room.Contents)
                 if (id == "bed") Beds.Add(cell);
         foreach (var worker in Residents)
             if (worker.Bed is Cell b && !Beds.Contains(b)) worker.Bed = null;
-        if (Beds.Count <= Residents.Count) arrival = 0;
         UpdateOrders();
     }
 
@@ -52,18 +53,7 @@ public partial class World
                 w.Bed = vacant.First();
                 vacant.Remove(w.Bed.Value);
             }
-        if (!Policy.Recruit || Food < (Residents.Count + 1) * Data.FoodPerResident) arrival = 0;
-        else if (vacant.Count > 0 && (arrival += dt) >= Data.ArrivalSeconds)
-        {
-            var bed = vacant.FirstOrDefault(b => b.Neighbors().Any(Open), vacant.First());
-            // Arrive beside the bed, preferring a clear interior tile.
-            var room = Rooms.First(r => r.Cells.Contains(bed));
-            var spawn = room.Cells.Concat(room.Cells.SelectMany(c => c.Neighbors())).Where(Open)
-                .OrderBy(c => Vector2.DistanceSquared(c.Center, bed.Center)).Cast<Cell?>().FirstOrDefault();
-            if (spawn.HasValue)
-                Residents.Add(Recruit(spawn.Value, bed));
-            arrival = 0;
-        }
+        Welcome(dt);
         RunTasks(dt);
     }
     partial void RunTasks(float dt);

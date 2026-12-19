@@ -24,17 +24,18 @@ public partial class World
         if (Fields.TryGetValue(c, out var field) && FarmAction(field) != "Growing")
             yield return new(FarmAction(field), 0, () => true, () => Tend(a, c));
         string? id = At(c);
+        if (a.Stats.LeaveAt > 0 && (!Shared(c) || !Policy.Facilities || id is not ("chair" or "seat"))) yield break;
         if (id != null && ExtraActions.TryGetValue(id, out var extras))
             foreach (var create in extras) yield return create(a, c);
-        bool Clear() => !Touches(Player.Position, c) && !Residents.Any(r => Touches(r.Position, c));
+        bool Clear() => !Touches(Player.Position, c) && !Residents.Concat(Visitors).Any(r => Touches(r.Position, c));
         if (id == "door")
         {
-            if (Closed.Contains(c)) yield return new("Open", 0, () => true, () => Closed.Remove(c));
-            else yield return new("Close", 0, Clear, () => Closed.Add(c));
+            if (Closed.Contains(c)) yield return new("Open", 0, () => true, () => DoorState(c, false));
+            else yield return new("Close", 0, Clear, () => DoorState(c, true));
         }
         if (id == "bed") yield return new("Sleep", Data.SleepSeconds,
             () => a is not Worker w || w.Bed == c, () => { a.Fatigue = 0; return true; });
-        if (id == "chair") yield return new("Sit", 2, () => true, () => { a.Stats.LastRest = Elapsed; a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
+        if (id is "chair" or "seat") yield return new("Sit", 2, () => true, () => { a.Stats.LastRest = Elapsed; a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
         if (Natural(c))
             yield return new("Gather", Data.Resources[id!].Tool == null ? 0 : 1 / (Speed(a, Role.Gather) + Bonus(a, Data.Resources[id!].Item == "stone" ? "mining" : "logging")), () => Data.Resources[id!].Tool is not string tool || a.Stats.Equipped.ContainsValue(tool), () => Gather(a, c));
         if (Chests.TryGetValue(c, out var chest))
@@ -47,7 +48,7 @@ public partial class World
                 yield return new("Store " + item, 0, () => RoomFor(c, item) > 0, () => a.Bag.Transfer(chest, item, 1), false);
         }
         foreach (var r in Data.Recipes.Where(r => r.Station != null && r.Station == id))
-            yield return new("Make " + r.Product, r.Seconds, () => r.CanMake(a.Bag),
+            yield return new("Make " + r.Product, r.Seconds / Boost(c), () => Ready(c, r) && r.CanMake(a.Bag),
                 () => new Craft(r, c).Advance(this, a, float.MaxValue));
     }
     public int Eaten;

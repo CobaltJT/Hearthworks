@@ -48,7 +48,7 @@ public partial class Main : Node2D
     int batches;
     Inventory Bag => world.Player.Bag;
     string NameOf(string id) => world.Data.Items[id].Name;
-    Cell? Nearby(string? station) => world.Objects.Where(p => p.Value == station && world.Player.Near(p.Key)
+    Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && world.Player.Near(p.Key)
         && world.Access(world.Player, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
     bool automatic, planning, paused;
@@ -99,10 +99,10 @@ public partial class Main : Node2D
         if (tab is "Chest" or "Orders" or "Actions" && !world.Player.Near(context)) tab = "Craft";
         if (batches > 0 && queued != null && world.Current == null)
         {
-            world.Start(queued, Nearby(queued.Station));
+            world.Start(queued, Nearby(queued));
             if (world.Current == null)
             {
-                Say(queued.Station != null && Nearby(queued.Station) == null ? "Stand near a free station" : "Check materials and bag space");
+                Say(queued.Station != null && Nearby(queued) == null ? "Check nearby station level and tools" : "Check materials and bag space");
                 batches = 0;
             }
             else batches--;
@@ -113,6 +113,8 @@ public partial class Main : Node2D
 
     void Interact(Cell c)
     {
+        int guest = world.Visitors.FindIndex(w => Cell.At(w.Position) == c);
+        if (guest >= 0) { Manage("Visitors"); index = guest; return; }
         if (!world.Player.Near(c)) { Say("Move closer"); return; }
         if (world.Plans.TryGetValue(c, out var plan))
         {
@@ -134,6 +136,7 @@ public partial class Main : Node2D
                 break;
             case "bed":
             case "chair":
+            case "seat":
             case "door":
                 var action = world.Actions(world.Player, c).First();
                 if (!world.Begin(world.Player, c, action.Name)) Say("Busy or blocked"); break;
@@ -157,6 +160,7 @@ public partial class Main : Node2D
         {
             switch (k.Keycode)
             {
+                case Key.V: world.EvaluateTown(); Manage("Visitors"); break;
                 case Key.H: Manage("Goals"); break;
                 case Key.M: Manage("People"); break;
                 case Key.L: Manage("Land"); break;
@@ -200,7 +204,7 @@ public partial class Main : Node2D
         }
         if (click.ButtonIndex != MouseButton.Left) return;
         if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
-        if (tab == "Manage" && section == "Land" && paint != "") { Paint(cell); return; }
+        if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
         else if (!(planning ? world.Plan(cell, selected) : world.Place(cell, selected))) Say("Check distance, stock and free space");
     }

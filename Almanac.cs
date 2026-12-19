@@ -36,6 +36,7 @@ public partial class Main
     {
         if (!World.Inside(c)) return;
         if (corner is not Cell a) { corner = c; Say("Select the opposite corner"); return; }
+        if (paint == "Garden") { world.Gardens.Add(new(a, c)); world.EvaluateTown(); Manage("Gardens"); index = world.Gardens.Count - 1; return; }
         if (paint == "Grove")
         {
             world.Groves.Add(new(a, c, resource, true, keep));
@@ -70,6 +71,7 @@ public partial class Main
     void Note(int y, string label) => TextAt(950, y, label, 14, Muted);
     void Almanac()
     {
+        if (IdentityTabs.Contains(section)) { IdentityPage(); return; }
         bool society = societyPages.Contains(section);
         var tabs = society ? societyPages : Sections;
         Button(950, 9, 204, society ? "M   Settlement" : "H   Society", () => Manage(society ? "People" : "Goals"), true, 32);
@@ -175,6 +177,7 @@ public partial class Main
                         Locate(c);
                         if (issue.Section == "Works") index = Array.IndexOf(world.Stations.Keys.Concat(world.Chests.Keys).ToArray(), c);
                         if (issue.Section == "People") index = world.Residents.FindIndex(w => Cell.At(w.Position) == c) + 1;
+                        if (issue.Section == "Residents") index = Math.Max(0, world.Residents.FindIndex(w => Cell.At(w.Position) == c));
                     }
                 });
                 break;
@@ -278,6 +281,9 @@ public partial class Main
             if (o.Status.Contains("Need") || o.Status.Contains("Missing") || o.Status.Contains("filtered") || o.Status.Contains("Cycle"))
                 yield return (o.Status, "Works", c);
         foreach (var w in world.Residents)
+        {
+            if (w.Stats.UnhappySince >= 0) yield return (w.Stats.Name + " • " + w.Stats.Concern, "Residents", Cell.At(w.Position));
             if (w.Failure.Length > 0) yield return (w.Failure, "People", Cell.At(w.Position));
+        }
     }
 }

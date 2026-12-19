@@ -25,7 +25,7 @@ public partial class Main
         return id switch
         {
             "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
-            "chair" or "door" or "bed" => "Click to " + world.Actions(world.Player, Target).First().Name,
+            "chair" or "seat" or "door" or "bed" => "Click to " + world.Actions(world.Player, Target).First().Name,
             "chest" => "Click to open storage",
             _ => "WASD walk   I actions   G harvest   R rooms   P plans"
         };
@@ -49,7 +49,8 @@ public partial class Main
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
         Box(300, 18, 420, 40, "16292aec");
-        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M Town   H Society   L Land   N World", 15, Gold);
+        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M Town   H Society   L Land   V Visitors", 15, Gold);
+        if (world.NoticeUntil > world.Elapsed) { Box(300, 94, 420, 32, "16292aec"); TextAt(315, 116, world.Notice, 14, Gold); }
         if (Alerts().FirstOrDefault().Text is string alert)
         { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, "M / Alerts    " + alert, 14); }
         if (tab == "Manage") { Almanac(); return; }
@@ -76,10 +77,10 @@ public partial class Main
                 int y = 294;
                 foreach (var r in world.Data.Recipes.Skip(craftPage * 6).Take(6))
                 {
-                    bool ok = r.CanMake(Bag) && (r.Station == null || Nearby(r.Station) != null);
+                    bool ok = r.CanMake(Bag) && (r.Station == null || Nearby(r) != null);
                     Button(950, y, 311, string.Join(" + ", r.Output.Select(q => $"{q.Value} {NameOf(q.Key)}")), () => QueueCraft(r), ok, 42);
                     TextAt(950, y + 57, string.Join(", ", r.Input.Select(p => $"{p.Value} {p.Key}")) +
-                        (r.Station != null ? "  • " + NameOf(r.Station) : ""), 13, ok ? Gold : Muted);
+                        (r.Station != null ? "  • " + NameOf(r.Station) + (r.Level > 0 ? $" L{r.Level} {r.Tool}" : "") : ""), 13, ok ? Gold : Muted);
                     y += 63;
                 }
                 TextAt(950, 683, "Shift + click queues five batches", 15, Muted);
@@ -215,7 +216,7 @@ public partial class Main
                 Button(950 + i % 2 * 157, 496 + i / 2 * 40, 153, $"{(Role)i}   {w.Priorities[i]}", () => w.Priorities[n] = (w.Priorities[n] + 1) % 4, w.Priorities[i] > 0, 34);
             }
         }
-        else TextAt(950, 431, $"Enclose a bed and store {world.Data.FoodPerResident} food.", 15);
+        else TextAt(950, 431, $"Bed + {world.Data.FoodPerResident} food   •   V invite visitors.", 15);
         int pages = Math.Max(1, (lines.Length + 5) / 6);
         page %= pages;
         Button(950, 584, 311, $"Orders / stock / rooms / locks   {page + 1}/{pages} >", () => page = (page + 1) % pages);

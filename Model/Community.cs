@@ -18,7 +18,7 @@ public partial class World
         var q = Data.Quality;
         int space = Math.Min(room.Size, 6) * q["Space"];
         int floors = Math.Min(6, room.Cells.Count(Floors.Contains)) * q["Floor"];
-        int furnishings = room.Contents.Values.Sum(id => q.GetValueOrDefault(id));
+        int furnishings = room.Contents.Values.Distinct().Sum(id => q.GetValueOrDefault(id)) + (Furniture.TryGetValue(room, out var f) ? Math.Min(20, (f.Comfort + f.Decor) / 2) : 0);
         int crowd = Math.Max(0, room.Contents.Values.Count(id => id == "bed") - 1) * q["Crowding"];
         return new(Math.Clamp(q["Base"] + space + floors + furnishings - crowd, 0, 100),
             $"Base {q["Base"]} space +{space} floors +{floors} decor +{furnishings} crowd -{crowd}");
@@ -31,7 +31,7 @@ public partial class World
         float housing = w.Bed is Cell b && Rooms.FirstOrDefault(r => r.Cells.Contains(b)) is Room room ? Evaluate(room).Value : 10;
         float target = housing * .55f + (100 - w.Hunger) * .2f + (s.Clothing + s.Household) * .08f +
             (s.LastMeal > 0 && Elapsed - s.LastMeal < 60 ? 6 : 0) + (s.LastRest > 0 && Elapsed - s.LastRest < 60 ? 8 : 0);
-        s.Comfort += (Math.Clamp(target, 0, 100) - s.Comfort) * Math.Min(1, dt * .1f);
+        s.Comfort += (Math.Clamp(target + (s.Culture - 50) * .2f, 0, 100) - s.Comfort) * Math.Min(1, dt * .1f);
     }
 
     public bool Shared(Cell c) => !Shops.ContainsKey(c) && !Unclaimed.Contains(c) && !Owners.ContainsKey(c);
@@ -51,6 +51,7 @@ public partial class World
     }
     public bool Allowed(Actor a, Cell c, string id)
     {
+        if (a.Stats.LeaveAt > 0) return false;
         if (Shops.ContainsKey(c) || !Access(a, c) || Chests[c][id] == 0) return false;
         if (!Shared(c)) return true;
         if (Restricted.Contains(id) || Stock(id) <= Reserve.GetValueOrDefault(id)) return false;

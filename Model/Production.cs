@@ -49,6 +49,7 @@ public partial class World
 
         string Resolve(Cell site, Recipe r, bool auto, HashSet<string> path)
         {
+            if (!Ready(site, r)) return $"Need level {r.Level} {r.Tool}";
             if (!path.Add(r.Product)) return "Cycle " + r.Product;
             if (Locked.Contains(site) || Current?.Station == site) return "In use";
             if (plan.ContainsKey(site)) return "Station queued";

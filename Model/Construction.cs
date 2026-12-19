@@ -4,13 +4,13 @@ using System.Text.Json;
 
 namespace Hearth;
 
-public record Item(string Name, string? Layer = null, bool Walkable = false);
-public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, float SleepSeconds = 5, int FoodPerResident = 2)
+public record Item(string Name, string? Layer = null, bool Walkable = false, string? Material = null, int Value = 0, int Comfort = 0, int Decor = 0, Dictionary<string, int>? Supports = null, int Nature = 0);
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, Dictionary<string, float> Races, Dictionary<string, Faction> Factions, CultureRules Culture, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
 }
 
-public record Recipe(Dictionary<string, int> Input, Dictionary<string, int> Output, float Seconds, string? Station = null)
+public record Recipe(Dictionary<string, int> Input, Dictionary<string, int> Output, float Seconds, string? Station = null, int Level = 0, string? Tool = null)
 {
     public string Product => Output.Keys.First();
     public bool CanMake(Inventory bag) => bag.Has(Input) &&
@@ -23,13 +23,13 @@ public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
     public Cell? Station { get; } = recipe.Station == null ? null : station;
     public float Remaining = recipe.Seconds;
     public bool Valid(World world, Actor actor) => (buffer == null ? recipe.CanMake(actor.Bag) : buffer.Input.Has(recipe.Input) && buffer.Output.Free >= recipe.Output.Values.Sum()) &&
-        (recipe.Station == null || Station is Cell c && actor.Near(c) && world.At(c) == recipe.Station);
+        (recipe.Station == null || Station is Cell c && actor.Near(c) && world.At(c) == recipe.Station && world.Ready(c, recipe));
 
     public bool Advance(World world, Actor actor, float dt)
     {
         if (Remaining <= 0 || !Valid(world, actor)) return false;
         float tool = world.Data.Items[recipe.Product].Layer != null ? world.Bonus(actor, "building") : 0;
-        Remaining -= dt * (world.Speed(actor, Role.Craft) + tool);
+        Remaining -= dt * (Station is Cell site ? world.Boost(site) : 1) * (world.Speed(actor, Role.Craft) + tool);
         if (Remaining > 0) return false;
         world.Train(actor, Role.Craft);
         foreach (var (id, n) in recipe.Input) (buffer?.Input ?? actor.Bag).Remove(id, n);
@@ -72,7 +72,7 @@ public partial class World
         var item = Data.Items[id];
         if (item.Layer == "floor") return !Floors.Contains(c) && !Natural(c);
         return item.Layer != null && At(c) == null && (item.Walkable ||
-            (!Touches(Player.Position, c) && !Residents.Any(a => Touches(a.Position, c))));
+            (!Touches(Player.Position, c) && !Residents.Concat(Visitors).Any(a => Touches(a.Position, c))));
     }
     public bool Place(Cell c, string id)
     {
