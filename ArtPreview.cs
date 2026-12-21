@@ -155,9 +155,8 @@ public partial class Main
 
     bool StructureAt(Cell c) => world.At(c) is "wall" or "door";
 
-    // Stone covers the same full tile that the movement model rejects.
-    // The thin timber rail is a visual cap, not the footprint.
-    void DrawMasonryFootprint(V p, Cell cell)
+    // A closed doorway has no visible floor beneath it.
+    void DrawClosedDoorBacking(V p, Cell cell)
     {
         float half = Tile / 2;
         ArtRect(p, -half, -half, Tile, Tile, "514d47");
@@ -189,7 +188,7 @@ public partial class Main
 
         if (closed)
         {
-            DrawMasonryFootprint(p, cell);
+            DrawClosedDoorBacking(p, cell);
             R(-21, -11, 42, 24, "49332c");
             R(-20, -9, 40, 17, "934f36");
             for (int i = -18; i <= 18; i += 9) R(i, -8, 1, 15, "63392b");
@@ -210,6 +209,33 @@ public partial class Main
         R(18, -12, 4, 3, "d2ab82");
     }
 
+    void DrawWallBlock(V p, Cell cell, bool stone)
+    {
+        const float h = Tile / 2;
+        int grain = TextureSeed(cell);
+        string edge = stone ? "414743" : "4b3730";
+        string top = stone ? "858a83" : "8d6a53";
+        string light = stone ? "a7aaa0" : "b69371";
+        string face = stone ? "656b64" : "6e4b3b";
+        string mark = stone ? "747b74" : "795743";
+
+        // The entire tile is one wall block, including its shaded faces.
+        ArtRect(p, -h, -h, Tile, Tile, edge);
+        ArtRect(p, -h + 1, -h + 1, Tile - 2, 29, top);
+        ArtRect(p, -h + 1, 8, Tile - 2, 13, face);
+        ArtRect(p, -h + 1, -h + 1, Tile - 2, 2, light);
+        ArtRect(p, -h + 1, -h + 3, 2, 26, light);
+        ArtRect(p, -h + 3, 7, Tile - 5, 1, light);
+        ArtRect(p, -h + 3, 19, Tile - 5, 1, mark);
+        for (int i = 0; i < 3; i++)
+        {
+            int k = (grain + i * 31) % 121;
+            float x = -h + 6 + k % 16;
+            float y = -h + 7 + i * 6 + k % 3;
+            ArtRect(p, x, y, 7 + k % 8, 1, mark);
+        }
+    }
+
     bool PreviewObject(V p, string id, Cell cell)
     {
         void R(float x,float y,float w,float h,string col) => ArtRect(p,x,y,w,h,col);
@@ -219,37 +245,8 @@ public partial class Main
         switch (id)
         {
             case "wall":
-                DrawMasonryFootprint(p, cell);
-                bool WallAt(int dx, int dy) => StructureAt(new(cell.X + dx, cell.Y + dy));
-                bool left = WallAt(-1, 0), right = WallAt(1, 0);
-                bool up = WallAt(0, -1), down = WallAt(0, 1);
-                bool side = up || down;
-                bool front = (up && !down) || (world.Floors.Contains(new(cell.X, cell.Y - 1)) && !world.Floors.Contains(new(cell.X, cell.Y + 1)));
-                float sx = right || (!left && world.Floors.Contains(new(cell.X + 1, cell.Y))) ? -22 : 13;
-                if (side && (!left || !right))
-                {
-                    float top = up ? -22 : -19;
-                    float end = down ? 22 : 15;
-                    R(sx, top, 11, end - top, "64483a");
-                    R(sx, top, 8, end - top, "ae8261");
-                    R(sx, top, 3, end - top, "d9b78c");
-                    R(sx + 7, top, 2, end - top, "805a47");
-                    if (!left && !right)
-                    {
-                        R(sx, -2, 11, 3, "7b5745");
-                        return true;
-                    }
-                }
-                float a = front ? 3 : -19;
-                float x0 = left || !side ? -22 : sx;
-                float x1 = right || !side ? 22 : sx + 11;
-                R(x0, a + 3, x1 - x0, 20, "503c34");
-                R(x0, a + 3, x1 - x0, 15, "8c644d");
-                R(x0, a, x1 - x0, 7, "d2ab82");
-                R(x0, a, x1 - x0, 2, "f0d7a4");
-                R(x0, a + 14, x1 - x0, 2, "6c4a3e");
-                R(x0 + 1, a + 7, 3, 12, "65493a");
-                R(x0 + 6, a + 9, x1 - x0 - 8, 1, "b58966");
+            case "brick":
+                DrawWallBlock(p, cell, id == "brick");
                 return true;
             case "door":
                 DrawPreviewDoor(p, cell);

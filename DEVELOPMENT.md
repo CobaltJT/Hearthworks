@@ -97,7 +97,8 @@ Checkpoints wrap the existing version 4 save, tick index, setup, visitor enablem
 
 ## 2D presentation and walkability
 
-The default presentation draws masonry across the complete blocked wall tile.
+The default presentation draws each wooden or stone wall as a solid block
+covering the complete blocked tile, without a separate foundation layer.
 Open doors keep a continuous floor with a low sill, and closed doors cover
 their tile and show the closed leaf. These are rendering changes only; movement,
 rooms, saved worlds, and grid dimensions use the existing model.
