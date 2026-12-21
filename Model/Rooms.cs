@@ -24,7 +24,6 @@ public partial class World
     public HashSet<Cell> Beds = new();
     public bool InRoom(Cell c, string role) => Rooms.Any(r => r.Cells.Contains(c) && r.Roles.Contains(role));
     public float Rate(Cell c) => InRoom(c, At(c) == "stove" ? "Kitchen" : "Workshop") ? 1.25f : 1;
-    float arrival;
 
     partial void Changed()
     {

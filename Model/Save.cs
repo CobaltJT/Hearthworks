@@ -38,7 +38,7 @@ public partial class World
     Society SocietyState() => new(Policy, Money, Grants, Petitions, Openings.Values.ToArray(), Shops.ToArray(),
         Residents.ToDictionary(w => w.Id, w => Pack.Capture(w.Effects)));
 
-    record IdentityState(Person[] Guests, Pack[] Personal, List<Garden> Gardens, Dictionary<string, int> Reputation, List<Standing> History, int Serial, Pack Returned);
+    record IdentityState(Person[] Guests, Pack[] Personal, List<Garden> Gardens, Dictionary<string, int> Reputation, List<Standing> History, int Serial, Pack Returned, double VisitProgress = 0, int VisitRoll = 0, Dictionary<Guid, VisitorTour>? Tours = null);
     record Snapshot(int Version, Structure[] Objects, Cell[] Floors, Cell[] Closed, Cell[] Gathering,
         Person Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
         float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null, IdentityState? Culture = null);
@@ -59,8 +59,9 @@ public partial class World
             p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
         var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
         return JsonSerializer.Serialize(new Snapshot(4, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
-            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, arrival, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
-            new(Visitors.Select(Capture).ToArray(), Visitors.Select(v => Pack.Capture(v.Effects)).ToArray(), Gardens, Reputation, Events, serial, Pack.Capture(LostAndFound))), Options);
+            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, 0, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
+            new(Visitors.Select(Capture).ToArray(), Visitors.Select(v => Pack.Capture(v.Effects)).ToArray(), Gardens, Reputation, Events, serial, Pack.Capture(LostAndFound),
+                visitProgress, visitRoll, Visitors.Where(v => v.Tour != null).ToDictionary(v => v.Id, v => v.Tour!))), Options);
     }
 
     // Only durable state survives. Carried goods are returned by the normal recovery job.
@@ -123,12 +124,12 @@ public partial class World
             var state = save.Culture ?? throw new InvalidDataException("Missing identity");
             w.Gardens = state.Gardens; w.Reputation = state.Reputation; w.Events = state.History; w.serial = state.Serial;
             w.LostAndFound = state.Returned.Restore();
+            w.visitProgress = state.VisitProgress; w.visitRoll = state.VisitRoll;
             foreach (var (a, pack) in state.Guests.Zip(state.Personal))
-                w.Visitors.Add(new(a.Position) { Id = a.Id, Stats = a.Stats!, Bag = a.Bag.Restore(), Effects = pack.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Priorities = a.Priorities });
+                w.Visitors.Add(new(a.Position) { Id = a.Id, Stats = a.Stats!, Bag = a.Bag.Restore(), Effects = pack.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Priorities = a.Priorities, Tour = state.Tours?.GetValueOrDefault(a.Id) });
         }
         w.Changed();
         w.EvaluateTown();
-        w.arrival = save.Version == 4 ? save.Arrival : 0;
         return w;
     }
 }

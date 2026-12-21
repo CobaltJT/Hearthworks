@@ -14,8 +14,9 @@ public partial class Main
             string page = IdentityTabs[i];
             Button(950 + i % 3 * 105, 55 + i / 3 * 45, 100, page, () => Manage(page), section == page);
         }
-        Note(217, $"Visitor interval ~{world.Interval:0}s   •   {world.Visitors.Count} here");
-        Note(240, $"Shared food {world.Food}   /   {world.Beds.Count} beds   •   Esc close");
+        Note(217, $"Visits ~{world.Interval / world.Data.Rules.DaySeconds:0.#}d   •   {world.Visitors.Count} here");
+        var inn = world.PublicInns == 0 ? "No public inn" : $"Inns {world.PublicInns}";
+        Note(240, $"{inn}   •   Food {world.Food}   •   Beds {world.Beds.Count}");
         string Site(Cell? c) => c is Cell site ? XY(site) : "none";
         switch (section)
         {
@@ -42,7 +43,15 @@ public partial class Main
             case "Residents":
                 bool visiting = section == "Visitors";
                 var roster = visiting ? world.Visitors : world.Residents;
-                if (!Browse(roster.Count, section)) return;
+                if (!Browse(roster.Count, section))
+                {
+                    if (visiting && world.PublicInns == 0)
+                    {
+                        Note(395, "Inn: enclosed room with table + seat.");
+                        Note(419, "No bed. Keep it public and reachable.");
+                    }
+                    return;
+                }
                 var w = roster[index]; var s = w.Stats;
                 Row(315, s.Name + "   /   Locate " + XY(Cell.At(w.Position)), () => { Locate(Cell.At(w.Position)); follow = w; });
                 Note(390, s.Race + "   •   " + s.Faction);
@@ -55,7 +64,10 @@ public partial class Main
                 Note(560, string.Join("   ", world.Data.Factions[s.Faction].Minimum.Select(p => $"{p.Key} ≥{p.Value}")));
                 if (visiting)
                 {
-                    Note(600, $"Visit ends in {s.LeaveAt - world.Elapsed:0}s");
+                    Note(600, w.VisitActivity switch {
+                        VisitPhase.ToInn => "Walking to the inn", VisitPhase.Resting => "Resting at the inn",
+                        VisitPhase.Leaving => "Leaving the area", _ => "Passing through"
+                    });
                     Row(622, s.RetryInvite > world.Elapsed ? "Retry shortly" : "Invite in person", () => Action(world.Invite(w), world.Player.Near(Cell.At(w.Position)) ? offer.Reason : "Walk closer"), offer.Accept);
                     Row(677, "Greet", () => Action(world.Meet(world.Player, w)));
                 }

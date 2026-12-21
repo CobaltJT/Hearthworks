@@ -12,6 +12,7 @@ var data = Catalog.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, 
 if (args.Contains("--headless") || args.Contains("--help")) { try { Environment.ExitCode = Runner.Run(data, args); } catch (Exception e) { Console.Error.WriteLine(e.Message); Environment.ExitCode = 2; } return; }
 if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(data); return; }
 if (!args.Contains("--profile=fast")) IdentityChecks.Run(data);
+VisitorChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -85,16 +86,17 @@ for (int y = 17; y <= 19; y++)
 Check(w.Rooms.Count == 0 && w.Beds.Count == 0, "open room");
 Check(w.Place(door, "door") && w.Open(door), "passable door");
 Check(w.Rooms.Single().Bedroom && w.Rooms.Single().Size == 1 && w.Beds.Count == 1, "bedroom");
-Wait(data.ArrivalSeconds + 1);
-Check(w.Residents.Count == 0, "food required");
+Check(w.Residents.Count == 0 && !w.Visitors.Any(), "no scripted opening visitor");
+var hungryOffer = w.Visit("Free Marches")!;
+hungryOffer.Position = p.Position;
+Check(!w.Invite(hungryOffer) && w.Assess(hungryOffer).Reason == "Stock shared food", "food required");
+w.Command("remove v0");
 Check(w.Place(chest, "chest"), "provisions chest");
 Walk(22, 15);
 Check(w.Gather(p, new(22, 13)), "gather berries");
 Walk(22, 17);
 Check(w.Transfer(chest, "berry", true, 8), "food deposit");
-Wait(data.ArrivalSeconds - .2f);
-Check(w.Residents.Count == 0, "delay");
-Wait(.5f);
+Check(w.Residents.Count == 0, "explicit recruitment required");
 void WelcomeGuest(World town)
 {
     var visitor = town.Visitors.FirstOrDefault() ?? town.Visit()!;

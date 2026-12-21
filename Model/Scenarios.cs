@@ -114,7 +114,6 @@ public partial class World
     internal Worker SpawnLocal(string key, string race, Cell? bed)
     {
         if (!Data.Factions.ContainsKey(key) || !Data.Races.ContainsKey(race)) throw new ArgumentException("Unknown faction or race");
-        if (serial == 0 && arrival == 0) arrival = Data.ArrivalSeconds;
         var w = Guest(Cell.At(Player.Position), serial++);
         w.Stats.Race = race; w.Stats.Faction = w.Stats.Origin = key; w.Bed = bed;
         Initialize(w, serial); Residents.Add(w); return w;

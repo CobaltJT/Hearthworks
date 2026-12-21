@@ -29,7 +29,7 @@ static class Cases
                 Expect(a,"identity",true,w.Residents.Single()==v);
                 lab.Execute("visitor Verdant");
             }
-            if(t==2000)Expect(a,"visitor still present before expiry",1,w.Visitors.Count);
+            if(t==235)Expect(a,"second visitor remains after first recruits",1,w.Visitors.Count);
         }),
         new("expiry","lab",1950,"Guest deadline",(lab,t,a)=>{
             if(t==0)lab.Execute("visitor Iron");
@@ -129,6 +129,9 @@ static class Cases
                 Expect(a,"skill restored",5f,lab.State.Residents[0].Stats.Skills[(int)Role.Farm]);
             }
             if(t==300){
+                Expect(a,"next faction survives without a scripted opening arrival","Iron Compact",lab.State.NextFaction);
+                Expect(a,"early automatic visitors",0,lab.State.Visitors.Count);
+                lab.Execute("visitor Iron");
                 Expect(a,"forced faction","Iron Compact",lab.State.Visitors.Single().Stats.Faction);
                 Execute(lab,"delete one","remove v0","remove r0","audit");
             }

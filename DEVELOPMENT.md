@@ -44,11 +44,11 @@ Use `dotnet run --project Tests -- --help` for the registry. In the panel cycle 
 | `order x y product target [fixed]` | Set a maintained or fixed order with automatic dependencies. |
 | `supply x y`, `finish x y`, `cancel x y` | Inject missing batch inputs, perform a valid batch consuming inputs, or cancel the order and release involved tasks. Use `items out:2:29 plank 4` to inject output explicitly. |
 | `rep faction value`, `evaluate` | Bounded reputation, or recalculate conditions and review residents including pending departures. |
-| `arrivals on`, `arrivals off`, `next faction` | Resume or freeze the countdown, or force the next automatic visit. |
+| `arrivals on`, `arrivals off`, `next faction` | Resume or pause the natural visit rate, or choose the faction of the next natural visit without changing its timing. |
 | `shortage`, `audit` | Cancel affected storage work and remove shared food, or check invariants. |
 | `capture [name]`, `restore [name]`, `delete [name]`, `reload` | Manage slots or reconstruct the starting scenario. The default name is quick. |
 
-Scenario IDs are empty, lab, starter, agricultural, industrial, natural, prosperous, mixed, economic, crisis and stress. Templates include bedroom, luxury, workshop, bench, saw, mason, stove, kitchen, storage, garden, farm and shop. The four station IDs create specialized rooms. The luxury room combines the existing bed with high-value furnishings. The shop includes bread and an asking price.
+Scenario IDs are empty, lab, starter, agricultural, industrial, natural, prosperous, mixed, economic, crisis and stress. Templates include bedroom, luxury, workshop, bench, saw, mason, stove, kitchen, storage, garden, farm, inn and shop. The four station IDs create specialized rooms. The luxury room combines the existing bed with high-value furnishings. The shop includes bread and an asking price.
 
 ## Headless experiments
 
@@ -114,3 +114,22 @@ ordinary door interactions in both orientations with wood and stone walls.
 It saves `before.png`, `open.png`, `closed.png`, `stone-open.png` and `stone-closed.png`.
 To play with the previous graphics, start with
 `-- --classic-art`.
+
+
+## Visitor flow
+
+Natural arrival progress accumulates at one divided by the current estimated interval.
+Each seed draws a separate threshold between 0.8 and 1.2 for each attempt, including the first.
+Status weights are food reserves 30%, housing 22%, commerce 18%, workshops and jobs 15%,
+population 10%, and gardens 5%, reduced by up to 18 percentage points for hardship.
+With a public inn, the base interval is 1–3 game days; without one it is twelve times
+longer. The randomized actual interval varies around that estimate. These are starting
+balance values, not targets verified by extended playtesting.
+
+In the lab try `template inn 19 10`, then `visitor Free`. Guests may or may not stop there.
+The regular recruitment and faction rules remain separate from arrival frequency.
+An inn reuses a public dining room without a bed; it needs a public table,
+a public chair/seat with a reachable approach inside the room, and public
+facilities enabled. No lodging economy or automatic meals are part of this change.
+Save format 4 remains compatible: new saves remember visit progress and itineraries,
+and existing saves drop the old fixed timer and send any in-flight guests toward an exit.

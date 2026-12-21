@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Hearth;
 
-public record CultureRules(int MinInterval, int MaxInterval, int Visit, int Grace, float Floor, int Limit, int Radius, int[] Levels, float Review, int GardenArea, int GardenOpen, int GardenPlants, int Cooldown);
+public record CultureRules(int MinInterval, int MaxInterval, int Visit, int Grace, float Floor, int Limit, int Radius, int[] Levels, float Review, int GardenArea, int GardenOpen, int GardenPlants, int Cooldown, float NoInnMultiplier = 12, float InnStopChance = .45f);
 public record Faction(string Race, string Values, float Base, Dictionary<string, float> Weights, Dictionary<string, int> Minimum, float Commitment);
 public record Standing(string Faction, int Amount, string Reason, string Name, float Time);
 public record Prospect(Cell? Home, Cell? Post, float Score, string Reason)
@@ -68,9 +68,18 @@ public partial class World
             ["wage"] = Unit(Openings.Values.Select(p => p.Wage).DefaultIfEmpty().Max() / 8f),
             ["prosperity"] = Unit(Furniture.Values.Sum(f => f.Value) / 400f + Stations.Count * .06f + Math.Min(.2f, AvailableFunds / 1000f) + Shops.Count * .1f)
         };
+        ReviewInns();
         var cfg = Data.Culture;
-        float quality = Unit(.25f + Math.Min(.25f, food * .015f) + Math.Min(.3f, Stations.Count * .08f) + Math.Min(.2f, n * .04f) - hardship);
-        Interval = cfg.MaxInterval - (cfg.MaxInterval - cfg.MinInterval) * quality;
+        var foodSecurity = Unit(food / (3f * (n + 1) * Data.FoodPerResident));
+        var housing = Unit((float)Beds.Count / Math.Max(4, n + 1));
+        var commerce = Unit(Shops.Count / 2f);
+        var opportunities = Unit(Stations.Count / 5f + Openings.Keys.Sum(Slots) / 8f);
+        var status = Unit(.30f * foodSecurity + .22f * housing + .18f * commerce +
+                          .15f * opportunities + .10f * Unit(n / 8f) + .05f * Unit(MetricsTown["garden"]) -
+                          .18f * hardship);
+        MetricsTown["visitorStatus"] = status;
+        Interval = (cfg.MaxInterval - (cfg.MaxInterval - cfg.MinInterval) * status) *
+                   (PublicInns == 0 ? cfg.NoInnMultiplier : 1);
         Reweight();
     }
     int Wood(Room room) => room.Contents.Values.Distinct().Count(id => Data.Items.GetValueOrDefault(id)?.Material == "wood");

@@ -25,34 +25,36 @@ public partial class World
 {
     public HashSet<Cell> Gathering = new();
 
-    // Return the first step to an open tile beside the interaction target.
-    public Cell? Route(Cell from, Cell target, Stack<Cell>? trail = null)
+    // Route to an adjacent interaction tile, or to an exact walkable destination.
+    public Cell? Route(Cell from, Cell target, Stack<Cell>? trail = null, bool exact = false)
     {
         using var sample = Metrics.Navigate.Measure();
         var queue = new Queue<Cell>();
         var previous = new Dictionary<Cell, Cell> { { from, from } };
         queue.Enqueue(from);
+        Cell FirstStep(Cell c)
+        {
+            if (c == from) return from;
+            while (previous[c] != from)
+            {
+                trail?.Push(c);
+                c = previous[c];
+            }
+            return c;
+        }
         while (queue.TryDequeue(out var c))
         {
+            if (exact && c == target) return FirstStep(c);
             foreach (var n in c.Neighbors())
             {
-                if (n == target)
-                {
-                    if (c == from) return from;
-                    while (previous[c] != from)
-                    {
-                        trail?.Push(c);
-                        c = previous[c];
-                    }
-                    return c;
-                }
+                if (!exact && n == target) return FirstStep(c);
                 if (Open(n) && previous.TryAdd(n, c)) queue.Enqueue(n);
             }
         }
         return null;
     }
 
-    bool Arrived(Worker w, Cell goal, float dt)
+    bool Arrived(Worker w, Cell goal, float dt, bool exact = false, float speed = 3.6f)
     {
         var here = Cell.At(w.Position);
         if (w.Waypoint == null && Vector2.DistanceSquared(w.Position, here.Center) > .0001f)
@@ -61,7 +63,7 @@ public partial class World
         {
             if (w.Destination != goal) w.Trail?.Clear();
             w.Destination = goal;
-            var next = w.Trail != null && w.Trail.TryPop(out var pointOnPath) ? pointOnPath : Route(here, goal, w.Trail);
+            var next = w.Trail != null && w.Trail.TryPop(out var pointOnPath) ? pointOnPath : Route(here, goal, w.Trail, exact);
             if (next == null) { Fail(w, "Route blocked"); return false; }
             if (next == here) return true;
             w.Waypoint = next;
@@ -69,13 +71,13 @@ public partial class World
         var point = w.Waypoint.Value;
         if (!Open(point)) { w.Trail?.Clear(); Fail(w, "Route blocked"); return false; }
         var delta = point.Center - w.Position;
-        float speed = dt * 3.6f;
-        if (delta.Length() <= speed)
+        float stride = dt * speed;
+        if (delta.Length() <= stride)
         {
             w.Position = point.Center;
             w.Waypoint = null;
         }
-        else Move(w, Vector2.Normalize(delta) * speed);
+        else Move(w, Vector2.Normalize(delta) * stride);
         return false;
     }
 

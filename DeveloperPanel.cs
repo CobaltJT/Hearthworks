@@ -9,6 +9,7 @@ using V = Godot.Vector2;
 public partial class Main
 {
     Experiment? lab;
+    public int LabGuestCount() => lab == null ? 0 : world.Visitors.Count;
     public string LabStatus() => lab == null ? "off" : $"{lab.Setup.Scenario}:{lab.Ticks}:{world.Rooms.Count}:{world.Residents.Count}";
     bool panel, typing, preview;
     int scenarioIndex, toolPage, templateIndex, turns, helpIndex, popIndex = 2;

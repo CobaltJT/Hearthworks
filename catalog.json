@@ -1,5 +1,4 @@
 {
-  "ArrivalSeconds": 5,
   "Items": {
     "berry": {
       "Name": "Berries"
@@ -925,8 +924,10 @@
     "Infernal": 0.96
   },
   "Culture": {
-    "MinInterval": 14,
-    "MaxInterval": 38,
+    "MinInterval": 180,
+    "MaxInterval": 540,
+    "NoInnMultiplier": 12,
+    "InnStopChance": 0.45,
     "Visit": 64,
     "Grace": 180,
     "Floor": 0.5,

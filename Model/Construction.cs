@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Hearth;
 
 public record Item(string Name, string? Layer = null, bool Walkable = false, string? Material = null, int Value = 0, int Comfort = 0, int Decor = 0, Dictionary<string, int>? Supports = null, int Nature = 0);
-public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, float ArrivalSeconds, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, Dictionary<string, float> Races, Dictionary<string, Faction> Factions, CultureRules Culture, float SleepSeconds = 5, int FoodPerResident = 2)
+public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, Dictionary<string, float> Races, Dictionary<string, Faction> Factions, CultureRules Culture, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
 }

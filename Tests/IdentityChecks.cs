@@ -132,12 +132,10 @@ static class IdentityChecks
         e = World.Load(data, e.Save()); resident = e.Residents.Single(); e.Elapsed += 2; e.ReviewCulture(resident);
         Check(e.Residents.Count == 0 && e.Shared(store) && e.Wallet(resident).Balance == 2 && e.LostAndFound["berry"] == 1 && e.LostAndFound["stone"] == 2, "departure settlement");
         var empty = new World(data);
-        for (int i = 0; i < 70; i++) empty.Tick(.1f);
-        var guest = empty.Visitors.Single();
+        var guest = empty.Visit()!;
         Check(guest.Stats.LeaveAt > empty.Elapsed && !empty.Actions(guest, new(20, 17)).Any(), "visitor permissions");
-        Check(!empty.Residents.Any() && guest.Step == Step.Idle && guest.Stats.LeaveAt > 0, "independent arrivals");
-        for (int i = 0; i < 200; i++) empty.Tick(.1f);
-        Check(empty.Player.Near(Cell.At(guest.Position)) && empty.Meet(empty.Player, guest), "visitor walked to founder");
+        empty.Player.Position = guest.Position;
+        Check(empty.Meet(empty.Player, guest), "explicit greeting");
         guest.Stats.LeaveAt = empty.Elapsed; empty.Tick(.1f);
         Check(!empty.Visitors.Contains(guest) && empty.Locked.Count == 0 && empty.Reputation[guest.Stats.Faction] == 1, "expiry");
         Console.WriteLine("PASS identity A-F, distributions, recruitment, equipment, departure and migration");

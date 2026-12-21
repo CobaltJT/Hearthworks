@@ -21,9 +21,7 @@ public partial class World
     {
         EvaluateTown();
         var rng = new Random(unchecked((Seed ?? 11) + serial * 997));
-        var entry = Enumerable.Range(0, Width).SelectMany(x => new[] { new Cell(x, 0), new Cell(x, Height - 1) })
-            .Concat(Enumerable.Range(1, Height - 2).SelectMany(y => new[] { new Cell(0, y), new Cell(Width - 1, y) }))
-            .Where(Open).OrderBy(_ => rng.Next()).Cast<Cell?>().FirstOrDefault(c => Component(c!.Value) == Component(Cell.At(Player.Position)));
+        var entry = VisitorEntrance(rng);
         if (entry == null) return null;
         var w = Guest(entry.Value, serial++);
         var s = w.Stats;
@@ -36,9 +34,9 @@ public partial class World
         if (careers.Length > 0) s.Interest = careers[rng.Next(careers.Length)].Key;
         s.LeaveAt = Elapsed + Data.Culture.Visit;
         Initialize(w, serial);
+        PlanVisit(w, entry.Value, rng);
         Visitors.Add(w); Log?.Add(Elapsed, "arrival", w, s.Faction);
         Announce($"{s.Name} / {s.Faction} visiting   [V]");
-        arrival = Interval * (.75f + rng.NextSingle() * .5f);
         return w;
     }
     public bool Invite(Worker w)
@@ -48,7 +46,7 @@ public partial class World
         var offer = Assess(w, false, true);
         w.Stats.RetryInvite = Elapsed + Data.Culture.Cooldown;
         if (!offer.Accept) { Log?.Add(Elapsed, "rejected", w, offer.Reason); Announce(offer.Reason); return false; }
-        Cancel(w); w.Trail = null; w.Waypoint = null; w.Personal = null;
+        Cancel(w); w.Tour = null; w.Trail = null; w.Waypoint = null; w.Personal = null; w.Destination = null; w.Retry = 0;
         Visitors.Remove(w); Residents.Add(w); Log?.Add(Elapsed, "recruited", w, w.Stats.Faction);
         w.Bed = offer.Home; w.Mind.Workplace = offer.Post;
         w.Mind.Profession = w.Stats.Interest;
@@ -108,29 +106,18 @@ public partial class World
             review = Elapsed + Data.Culture.Review;
             foreach (var w in Residents.ToArray()) ReviewCulture(w);
         }
-        if (serial == 0 && arrival == 0) arrival = Data.ArrivalSeconds;
-        if (AutoVisits && (arrival -= dt) <= 0)
+        if (AutoVisits)
         {
-            if (Visit(NextFaction) == null) arrival = Data.Culture.MinInterval; else NextFaction = null;
-            arrival = Math.Clamp(arrival, Data.Culture.MinInterval, Data.Culture.MaxInterval);
-        }
-        for (int i = Visitors.Count - 1; i >= 0; i--)
-        {
-            var guest = Visitors[i];
-            if (Elapsed >= guest.Stats.LeaveAt) { Depart(guest); continue; }
-            if (Uses.ContainsKey(guest) || (guest.Retry -= dt) > 0) continue;
-            guest.Trail ??= new();
-            if (guest.Personal == null && Green.Count > 0 && Policy.Facilities && guest.Stats.LastRest == 0)
-                guest.Personal = Green.Keys.SelectMany(c => c.Neighbors()).Where(c => At(c) is "seat" or "chair" && Shared(c) && Accessible(Cell.At(guest.Position), c)).Cast<Cell?>().FirstOrDefault();
-            var target = guest.Personal ?? Cell.At(Player.Position);
-            if (!Arrived(guest, target, dt))
+            visitProgress += dt / Interval;
+            float threshold = VisitThreshold();
+            if (visitProgress >= threshold)
             {
-                if (guest.Waypoint == null && guest.Failure != "") { guest.Retry = 1; guest.Failure = ""; }
-                continue;
+                visitProgress -= threshold;
+                visitRoll++; visitThreshold = 0;
+                // A failed attempt uses its normal travel interval, not a burst of retries.
+                if (Visit(NextFaction) != null) NextFaction = null;
             }
-            if (guest.Personal != null && Policy.Facilities && Shared(target)) Begin(guest, target, "Sit");
-            guest.Personal = null;
-            guest.Retry = 2;
         }
+        for (int i = Visitors.Count - 1; i >= 0; i--) AdvanceVisit(Visitors[i], dt);
     }
 }

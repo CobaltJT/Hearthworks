@@ -54,6 +54,26 @@ func run():
     if game.LabStatus() != "lab:0:0:0":
         return fail("reload")
     print("PASS developer template, commands, advancement, restore and reload")
+    command("template inn 19 10")
+    command("arrivals on")
+    command("advance 240 ticks")
+    for i in range(90):
+        if game.LabStatus() == "lab:240:1:0":
+            break
+        await process_frame
+    if game.LabStatus() != "lab:240:1:0" or game.LabGuestCount() != 0:
+        return fail("public inn template and no scripted first visitor")
+    command("visitor Free")
+    if game.LabGuestCount() != 1:
+        return fail("explicit visitor for a reproducible playtest")
+    command("advance 1950 ticks")
+    for i in range(240):
+        if game.LabStatus() == "lab:2190:1:0":
+            break
+        await process_frame
+    if game.LabStatus() != "lab:2190:1:0" or game.LabGuestCount() != 0:
+        return fail("visitor leaves after its trip")
+    print("PASS inn template, no opening countdown, manual visit and departure")
     quit()
 
 func fail(reason):
