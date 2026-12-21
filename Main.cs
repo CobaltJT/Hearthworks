@@ -13,6 +13,9 @@ public partial class Main : Node2D
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        artPreview = !args.Contains("--classic-art");
+        var capture = args.FirstOrDefault(a => a.StartsWith("--art-capture="));
+        if (capture != null) { PrepareArtCapture(capture[14..]); return; }
         foreach (var arg in args)
         {
             if (arg.StartsWith("--seed=")) int.TryParse(arg[7..], out seed);

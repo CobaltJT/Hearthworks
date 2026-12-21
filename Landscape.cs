@@ -8,6 +8,7 @@ public partial class Main
     void Landscape()
     {
         Box(0, 0, 928, 800, "314e46");
+        var gardenTiles = artPreview ? world.Gardens.SelectMany(g => g.Tiles()).ToHashSet() : null;
         for (int y = 0; y < World.Height; y++)
             for (int x = 0; x < World.Width; x++)
             {
@@ -15,6 +16,16 @@ public partial class Main
                 V p = Pos(c);
                 if (p.X < -24 || p.Y < -24 || p.X > 954 || p.Y > 825) continue;
                 int seed = (x * 71 + y * 137 + x * y * 3) % 37;
+                if (artPreview && !world.Fields.ContainsKey(c))
+                {
+                    PreviewGround(c, p, gardenTiles!.Contains(c));
+                    if (tab == "Build")
+                    {
+                        var bounds = new Rect2(p - new V(Tile / 2, Tile / 2), new(Tile, Tile));
+                        DrawRect(bounds, Ink(world.Open(c) ? "26382c33" : "6d3e2d88"), false, 1);
+                    }
+                    continue;
+                }
                 Box(p.X - 22, p.Y - 22, 45, 45, world.Ground(c) switch { "water" => "498999", "soil" => "af8859", "rocky" => "9d9f89", "forest" => "659359", _ => seed % 3 == 0 ? "87ae70" : "8bb174" });
                 if (world.Ground(c) == "water") { Box(p.X - 10, p.Y + seed % 9, 19, 2, "89bfbd"); continue; }
                 if (world.Fields.TryGetValue(c, out var plot))
@@ -45,6 +56,11 @@ public partial class Main
             if (p.X < -40 || p.X > 968 || p.Y < -40 || p.Y > 850) continue;
             void Rect(int x, int y, int w, int h, string col) => Box(p.X + x, p.Y + y, w, h, col);
             void Dot(int x, int y, int r, string col) => DrawCircle(p + new V(x, y), r, Ink(col));
+            if (artPreview && PreviewObject(p, id, cell))
+            {
+                if (world.Gathering.Contains(cell) || world.Orders.ContainsKey(cell)) Dot(16, -17, 5, "ffcf62");
+                continue;
+            }
             Rect(-17, 11, 36, 9, "2e453c50");
             switch (id)
             {
@@ -134,9 +150,19 @@ public partial class Main
             DrawCircle(p + new V(0, -12), 9, Ink("5e3a32"));
             DrawCircle(p + new V(-4, -5), 1.6f, Ink("362a25")); DrawCircle(p + new V(4, -5), 1.6f, Ink("362a25"));
         }
-        foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
-        foreach (var guest in world.Visitors) { var spot = Origin + Screen(guest.Position); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
-        Person(new(464, 400), "ffb649");
+        if (artPreview)
+        {
+            foreach (var person in world.Residents.Select(a => (Actor: (Actor)a, Role: 0))
+                .Concat(world.Visitors.Select(a => (Actor: (Actor)a, Role: 1)))
+                .Append((Actor: world.Player, Role: 2)).OrderBy(x => x.Actor.Position.Y))
+                PreviewPerson(Origin + Screen(person.Actor.Position), person.Actor, person.Role);
+        }
+        else
+        {
+            foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
+            foreach (var guest in world.Visitors) { var spot = Origin + Screen(guest.Position); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
+            Person(new(464, 400), "ffb649");
+        }
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
         if (debug || tab == "Manage" && section is "Land" or "Groves" or "Gardens")
         {
@@ -156,7 +182,7 @@ public partial class Main
             DrawCircle(mark, 20, Ink("fff0a7"), false, 3);
             DrawLine(mark, mark + (dest - mark).Normalized() * 24, Ink("fff0a7"), 4);
         }
-        if (Mouse.X < 928)
+        if (!artCapturing && Mouse.X < 928)
         {
             var p = Pos(Target);
             var col = tab != "Build" ? "fff3cd" : planning ? (world.CanPlan(Target, selected) ? "96e6ff" : "ff6c5e") : world.CanPlace(Target, selected) ? "83ffab" : "ff6c5e";

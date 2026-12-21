@@ -94,3 +94,21 @@ Fast runs the earlier core checks and short cases, standard adds statistical che
 Both developer paths call World.Tick at 30 Hz. The interactive loop spends about 12 ms per frame on steps before yielding. Slow hosts can fall behind. Ordinary player movement remains real-time input. Repeat automated experiments with identical catalog, build, seed, tick count and commands. GUIDs, wall timings, iteration ties and platform floating point may differ.
 
 Checkpoints wrap the existing version 4 save, tick index, setup, visitor enablement and forced next faction. Seed and visitor serial reproduce subsequent random draws where supported. Restore replaces the world between ticks, resets presentation and pauses the UI. Active paths, tasks, pending wage holds, reservations, interactions and queued player crafts reset. Physical cargo, buffers, standing orders and durable commitments survive. Carried goods follow normal recovery. Derived state is rebuilt and evaluation timers may fire earlier. External schedules, trace history and catalog data are outside the checkpoint. This is a safe restart point with no bitwise replay guarantee.
+
+## 2D presentation and walkability
+
+The default presentation draws masonry across the complete blocked wall tile.
+Open doors keep a continuous floor with a low sill, and closed doors cover
+their tile and show the closed leaf. These are rendering changes only; movement,
+rooms, saved worlds, and grid dimensions use the existing model.
+
+For a reproducible visual check, run this with graphical Godot 4.4.1 .NET:
+
+```bash
+"$GODOT" --path . -- --art-capture=/absolute/path/to/frames
+```
+
+The capture uses a paused lab, checks actual movement before and after the
+ordinary door interactions in both orientations, and saves `before.png`,
+`open.png` and `closed.png`. To play with the previous graphics, start with
+`-- --classic-art`.
