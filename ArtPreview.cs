@@ -35,18 +35,32 @@ public partial class Main
             await Capture("before");
             artPreview = true;
             Cell horizontalDoor = new(16, 18), verticalDoor = new(21, 22);
-            CheckDoor(horizontalDoor, new(16, 19), new(16, 17));
-            CheckDoor(verticalDoor, new(20, 22), new(22, 22));
-            await Capture("open");
-            SetDoor(horizontalDoor, new(16, 19), "Close");
-            SetDoor(verticalDoor, new(20, 22), "Close");
-            world.Audit();
-            await Capture("closed");
-            GD.Print("Verified walkable open doors, blocked closed doors and wall footprint in both orientations.");
-
+            await CapturePair("");
+            SetDoor(horizontalDoor, new(16, 19), "Open");
+            SetDoor(verticalDoor, new(20, 22), "Open");
+            var wallCells = world.Objects.Where(o => o.Value == "wall").Select(o => o.Key).ToArray();
+            foreach (var wall in wallCells)
+            {
+                world.Command($"demolish {wall.X} {wall.Y}");
+                world.Command($"place brick {wall.X} {wall.Y}");
+            }
+            await CapturePair("stone-");
+            GD.Print("Verified open and closed doors in both orientations, with wood and stone walls.");
             GetTree().Quit();
         }
         catch (Exception ex) { GD.PushError(ex.ToString()); GetTree().Quit(1); }
+
+        async System.Threading.Tasks.Task CapturePair(string prefix)
+        {
+            Cell horizontalDoor = new(16, 18), verticalDoor = new(21, 22);
+            CheckDoor(horizontalDoor, new(16, 19), new(16, 17));
+            CheckDoor(verticalDoor, new(20, 22), new(22, 22));
+            await Capture(prefix + "open");
+            SetDoor(horizontalDoor, new(16, 19), "Close");
+            SetDoor(verticalDoor, new(20, 22), "Close");
+            world.Audit();
+            await Capture(prefix + "closed");
+        }
 
         void SetDoor(Cell door, Cell from, string action)
         {
@@ -63,7 +77,8 @@ public partial class Main
         void CheckDoor(Cell door, Cell from, Cell to)
         {
             var jamb = new Cell(door.X + (from.X == to.X ? 1 : 0), door.Y + (from.Y == to.Y ? 1 : 0));
-            if (!world.Open(from) || !world.Open(door) || !world.Open(to) || world.At(jamb) != "wall" || world.Open(jamb))
+            if (!world.Open(from) || !world.Open(door) || !world.Open(to) || !StructureAt(jamb) ||
+                world.Open(jamb) || DoorRotated(door) != (from.Y == to.Y))
                 throw new InvalidOperationException($"Unexpected passage geometry at {door}.");
             var probe = new Actor(from.Center);
             var towardDoor = (door.Center - from.Center) / 8;
@@ -153,60 +168,54 @@ public partial class Main
         }
     }
 
-    bool StructureAt(Cell c) => world.At(c) is "wall" or "door";
+    bool StructureAt(Cell c) => world.At(c) is "wall" or "brick" or "door";
 
-    // A closed doorway has no visible floor beneath it.
-    void DrawClosedDoorBacking(V p, Cell cell)
+    bool DoorRotated(Cell cell)
     {
-        float half = Tile / 2;
-        ArtRect(p, -half, -half, Tile, Tile, "514d47");
-        for (int j = 0; j < 3; j++)
-        {
-            float y = -half + 1 + j * 14;
-            float split = -8 + (TextureSeed(cell) + j * 7) % 17;
-            ArtRect(p, -half + 1, y, split + half - 2, 13, j % 2 == 0 ? "79746a" : "736d62");
-            ArtRect(p, split, y, half - split - 1, 13, j % 2 == 0 ? "716b61" : "7c766b");
-            ArtRect(p, -half + 1, y, split + half - 2, 1, "92887a");
-        }
-        ArtRect(p, -half, half - 2, Tile, 2, "3e3b37");
-    }
-
-    void DrawPreviewDoor(V p, Cell cell)
-    {
-        bool closed = world.Closed.Contains(cell);
         int across = (StructureAt(new(cell.X - 1, cell.Y)) ? 1 : 0) +
             (StructureAt(new(cell.X + 1, cell.Y)) ? 1 : 0);
         int along = (StructureAt(new(cell.X, cell.Y - 1)) ? 1 : 0) +
             (StructureAt(new(cell.X, cell.Y + 1)) ? 1 : 0);
-        bool rotated = along > across;
-        void R(float x, float y, float w, float h, string hex)
+        return along > across;
+    }
+
+    void DrawPreviewDoor(V p, Cell cell)
+    {
+        bool rotated = DoorRotated(cell);
+        const float h = Tile / 2;
+        void R(float x, float y, float w, float depth, string hex)
         {
-            if (rotated) ArtRect(p, -y - h, x, h, w, hex);
-            else ArtRect(p, x, y, w, h, hex);
+            if (rotated) ArtRect(p, -y - depth, x, depth, w, hex);
+            else ArtRect(p, x, y, w, depth, hex);
         }
         V Rotate(float x, float y) => rotated ? new V(-y, x) : new V(x, y);
 
-        if (closed)
+        if (world.Closed.Contains(cell))
         {
-            DrawClosedDoorBacking(p, cell);
-            R(-21, -11, 42, 24, "49332c");
-            R(-20, -9, 40, 17, "934f36");
-            for (int i = -18; i <= 18; i += 9) R(i, -8, 1, 15, "63392b");
-            R(-20, -9, 40, 2, "c78b60");
-            R(-20, 4, 40, 3, "a86a46");
-            var knob = Rotate(10, -1);
-            ArtDot(p, knob.X, knob.Y, 2.4f, "ebc17e");
+            // The closed leaf covers the entire blocked opening, with no separate slab.
+            R(-h, -h, Tile, Tile, "473129");
+            R(-h + 3, -h + 2, Tile - 6, Tile - 4, "955f41");
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -17 + i * 7;
+                R(x, -19, 6, 37, i % 2 == 0 ? "ab704a" : "9c6443");
+                R(x + 5, -17, 1, 34, "805137");
+            }
+            R(-19, -20, 38, 4, "c4986a");
+            R(-18, -12, 36, 4, "523c32");
+            R(-18, 8, 36, 4, "523c32");
+            R(-17, -12, 34, 1, "7b6555");
+            R(-17, 8, 34, 1, "7b6555");
+            R(8,-5,6,9,"623d2c");
+            var latch = Rotate(11, -1);
+            ArtDot(p, latch.X, latch.Y, 2.4f, "e6b96f");
         }
-        else
-        {
-            // No dark backing: the original floor continues through the whole cell.
-            R(-22, -3, 44, 6, "ddbb83");
-            R(-22, 2, 44, 1, "aa7f55");
-        }
-        R(-22, -12, 4, 25, "594238");
-        R(18, -12, 4, 25, "594238");
-        R(-22, -12, 4, 3, "d2ab82");
-        R(18, -12, 4, 3, "d2ab82");
+
+        // Open: only the two jambs, leaving the underlying surface uninterrupted.
+        R(-h, -11, 4, 22, "4c3b32");
+        R(h - 4, -11, 4, 22, "4c3b32");
+        R(-h, -11, 3, 5, "d2ab82");
+        R(h - 3, -11, 3, 5, "d2ab82");
     }
 
     void DrawWallBlock(V p, Cell cell, bool stone)

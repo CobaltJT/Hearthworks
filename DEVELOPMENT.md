@@ -99,8 +99,8 @@ Checkpoints wrap the existing version 4 save, tick index, setup, visitor enablem
 
 The default presentation draws each wooden or stone wall as a solid block
 covering the complete blocked tile, without a separate foundation layer.
-Open doors keep a continuous floor with a low sill, and closed doors cover
-their tile and show the closed leaf. These are rendering changes only; movement,
+Open doors show only two jambs, leaving the ground visible through the opening.
+Closed doors show a solid leaf across the tile. These are rendering changes only; movement,
 rooms, saved worlds, and grid dimensions use the existing model.
 
 For a reproducible visual check, run this with graphical Godot 4.4.1 .NET:
@@ -110,6 +110,7 @@ For a reproducible visual check, run this with graphical Godot 4.4.1 .NET:
 ```
 
 The capture uses a paused lab, checks actual movement before and after the
-ordinary door interactions in both orientations, and saves `before.png`,
-`open.png` and `closed.png`. To play with the previous graphics, start with
+ordinary door interactions in both orientations with wood and stone walls.
+It saves `before.png`, `open.png`, `closed.png`, `stone-open.png` and `stone-closed.png`.
+To play with the previous graphics, start with
 `-- --classic-art`.
