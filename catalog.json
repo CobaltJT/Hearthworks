@@ -761,31 +761,36 @@
       "Item": "wood",
       "Count": 8,
       "Regrow": 115,
-      "Tool": null
+      "Tool": null,
+      "Seconds": 1.4
     },
     "bush": {
       "Item": "berry",
       "Count": 8,
       "Regrow": 60,
-      "Tool": null
+      "Tool": null,
+      "Seconds": 0.6
     },
     "rock": {
       "Item": "stone",
       "Count": 8,
       "Regrow": 0,
-      "Tool": null
+      "Tool": null,
+      "Seconds": 1.8
     },
     "oak": {
       "Item": "wood",
       "Count": 16,
       "Regrow": 150,
-      "Tool": "axe"
+      "Tool": "axe",
+      "Seconds": 2.4
     },
     "vein": {
       "Item": "stone",
       "Count": 18,
       "Regrow": 0,
-      "Tool": "pick"
+      "Tool": "pick",
+      "Seconds": 2.8
     }
   },
   "Crops": {

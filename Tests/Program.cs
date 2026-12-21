@@ -22,6 +22,58 @@ Check(a.Transfer(b, "wood", 3) && b["wood"] == 3 && a["wood"] == 5, "transfer");
 Check(a.Hold(4) && !a.Add("stone", 2), "reserved space");
 Console.WriteLine("PASS inventory");
 
+var harvest = new World(data);
+var founder = harvest.Player;
+Cell node = new(20, 17), nearby = new(21, 17);
+founder.Position = nearby.Center;
+foreach (var (id, resource) in data.Resources)
+{
+    harvest.Objects[node] = id;
+    if (resource.Tool is string tool)
+    {
+        Check(!harvest.Begin(founder, node, "Gather"), "missing harvest tool " + id);
+        Check(founder.Bag.Add(tool, 1) && harvest.Equip(founder, tool), "equip harvest tool " + id);
+    }
+    int yieldBefore = founder.Bag[resource.Item];
+    Check(harvest.Begin(founder, node, "Gather") && harvest.Locked.Contains(node), "reserve harvest " + id);
+    float duration = harvest.Uses[founder].Left;
+    Check(duration > 0 && !harvest.Begin(founder, node, "Gather"), "positive, exclusive harvest " + id);
+    harvest.Tick(duration * .5f);
+    Check(harvest.At(node) == id && founder.Bag[resource.Item] == yieldBefore &&
+        !harvest.Depleted.ContainsKey(node), "no early harvest yield " + id);
+    harvest.Cancel(founder);
+    Check(harvest.At(node) == id && !harvest.Locked.Contains(node) &&
+        founder.Bag[resource.Item] == yieldBefore, "cancel harvest " + id);
+    Check(harvest.Begin(founder, node, "Gather"), "restart harvest " + id);
+    harvest.Tick(harvest.Uses[founder].Left + .01f);
+    Check(harvest.At(node) == null && !harvest.Locked.Contains(node) &&
+        founder.Bag[resource.Item] == yieldBefore + resource.Count &&
+        harvest.Depleted.ContainsKey(node) == (resource.Regrow > 0), "completed harvest " + id);
+    Check(founder.Bag.Remove(resource.Item, resource.Count), "clear harvested cargo");
+    harvest.Depleted.Remove(node);
+}
+harvest.Objects[node] = "tree";
+founder.Bag.Capacity = data.Resources["tree"].Count - 1;
+Check(!harvest.Begin(founder, node, "Gather") && !harvest.Locked.Contains(node), "no reservation when bag is full");
+
+var gatherTown = new World(data);
+Cell rock = new(24, 18), gatherChest = new(24, 16);
+Check(gatherTown.Player.Bag.Add("chest", 1) && gatherTown.Place(gatherChest, "chest"), "harvest storage");
+var gatherer = new Worker(new Cell(24, 17).Center);
+gatherTown.Residents.Add(gatherer);
+gatherTown.Gathering.Add(rock);
+gatherTown.Tick(.01f);
+float rockDuration = data.Resources["rock"].Seconds;
+Check(gatherer.Step == Step.Gather && gatherer.Delay == rockDuration && gatherTown.Locked.Contains(rock),
+    "worker reserves and uses the same harvest work");
+gatherTown.Tick(.25f);
+Check(gatherer.Delay < rockDuration && gatherTown.At(rock) == "rock" && gatherer.Bag["stone"] == 0,
+    "worker spends time before harvesting");
+for (int tick = 0; tick < 500 && gatherTown.Stock("stone") == 0; tick++) gatherTown.Tick(.02f);
+Check(gatherTown.Stock("stone") == data.Resources["rock"].Count && gatherTown.At(rock) == null,
+    "worker harvests then delivers");
+Console.WriteLine("PASS timed natural resource harvesting, tools, cancellation and worker delivery");
+
 var w = new World(data);
 var p = w.Player;
 var bag = p.Bag;

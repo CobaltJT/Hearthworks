@@ -123,9 +123,10 @@ public partial class World
                 (!cargo && (Locked.Contains(j.From) || Current?.Station == j.From))) continue;
             if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
             { Log?.Add(Elapsed, "navigationFailure", w, j.Item); w.Failure = "No route to " + j.Item; continue; }
-            if (j.Kind == Step.Gather && Data.Resources[At(j.From)!].Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
+            var resource = j.Kind == Step.Gather ? Data.Resources[At(j.From)!] : null;
+            if (resource?.Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
             w.Score = Score(j); Log?.Add(Elapsed, "decision", w, $"{j.Kind} {j.Item} score {w.Score:F1}");
-            w.Delay = j.Kind is Step.Farm or Step.Build or Step.Gather ? .5f : 0;
+            w.Delay = resource?.Seconds ?? (j.Kind is Step.Farm or Step.Build ? .5f : 0);
             ReservePay(w, j);
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
@@ -176,8 +177,7 @@ public partial class World
             if (!Arrived(w, goal, dt * w.Efficiency * Speed(w, Role.Haul))) continue;
             if (w.Delay > 0)
             {
-                float rate = Speed(w, j.Role);
-                if (j.Kind == Step.Gather) rate += Bonus(w, j.Item == "stone" ? "mining" : "logging");
+                float rate = w.Step == Step.Gather ? GatherSpeed(w, j.Item) : Speed(w, j.Role);
                 w.Delay -= dt * rate * w.Efficiency;
                 if (w.Delay > 0) continue;
             }

@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Hearth;
 
-public record Resource(string Item, int Count, float Regrow, string? Tool);
+public record Resource(string Item, int Count, float Regrow, string? Tool, float Seconds = 1);
 public record ReturnSite(string Id, float Due);
 public record Grove(Cell A, Cell B, string Kind, bool Enabled = true, int Preserve = 0)
 {
@@ -20,6 +20,8 @@ public partial class World
     public List<Grove> Groves = new();
     public string Ground(Cell c) => Landscape.GetValueOrDefault(c, "grass");
     public bool Natural(Cell c) => At(c) is string id && Data.Resources.ContainsKey(id);
+    internal float GatherSpeed(Actor a, string item) =>
+        Speed(a, Role.Gather) + Bonus(a, item == "stone" ? "mining" : "logging");
     public float Hour => (Elapsed / Data.Rules.DaySeconds * 24 + 8) % 24;
 
     public static World Generate(Catalog data, int seed)

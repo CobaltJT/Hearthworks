@@ -107,7 +107,7 @@ Use **More**, **Recipes**, **More parts** and **More items** to cycle through pa
 
 ## First settlement
 
-1. Harvest five trees and a berry bush. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B and place it.
+1. Harvest five trees and a berry bush. Click a nearby resource and wait for the gather timer; Esc cancels without collecting it. Trees and deposits take longer than berries. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B and place it.
 2. Stand beside the workbench. Press C and craft 14 batches of planks. Turn 26 planks into seven walls, one door, a bed and a chest. The chest is on the second recipe page.
 3. Build a 3×3 ring with a door centered on one side and a bed in the middle. Stand in the doorway to reach the rear corners. Floors are optional. Check the bedroom with R.
 4. Place the chest outside near the bench. Press Esc and click the chest. Store berries and at least 12 wood. Shift moves up to ten units. Press V, locate a Free Marches visitor and invite them nearby. Each new resident needs a free bed and two food units per prospective resident including existing residents. Keep an accessible adjacent tile beside each bed.

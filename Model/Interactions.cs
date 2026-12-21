@@ -36,8 +36,11 @@ public partial class World
         if (id == "bed") yield return new("Sleep", Data.SleepSeconds,
             () => a is not Worker w || w.Bed == c, () => { a.Fatigue = 0; return true; });
         if (id is "chair" or "seat") yield return new("Sit", 2, () => true, () => { a.Stats.LastRest = Elapsed; a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
-        if (Natural(c))
-            yield return new("Gather", Data.Resources[id!].Tool == null ? 0 : 1 / (Speed(a, Role.Gather) + Bonus(a, Data.Resources[id!].Item == "stone" ? "mining" : "logging")), () => Data.Resources[id!].Tool is not string tool || a.Stats.Equipped.ContainsValue(tool), () => Gather(a, c));
+        if (id != null && Data.Resources.TryGetValue(id, out var resource))
+            yield return new("Gather", resource.Seconds / GatherSpeed(a, resource.Item),
+                () => At(c) == id && a.Bag.Free >= resource.Count &&
+                    (resource.Tool is not string tool || a.Stats.Equipped.ContainsValue(tool)),
+                () => Gather(a, c));
         if (Chests.TryGetValue(c, out var chest))
         {
             foreach (var id2 in Foods.Concat(new[] { "shirt", "soap" }))

@@ -141,7 +141,7 @@ public partial class Main : Node2D
             case "tree":
             case "rock":
             case "bush":
-                if (!world.Begin(world.Player, c, "Gather")) Say("Reserved or bag full");
+                if (!world.Begin(world.Player, c, "Gather")) Say("Busy, reserved, bag full or missing tool");
                 break;
             case "bed":
             case "chair":
