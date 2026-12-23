@@ -10,6 +10,33 @@ static class FoodChecks
     }
     public static void Run(Catalog data)
     {
+        Check(data.Rules.DaySeconds == 300, "five-minute day");
+        var day = new World(data) { AutoVisits = false };
+        float initialHour = day.Hour;
+        const float tick = 1f / 30;
+        int ticksPerDay = (int)(data.Rules.DaySeconds * 30);
+        for (int i = 0; i < ticksPerDay / 2; i++) day.Tick(tick);
+        Check(Math.Abs(day.Player.Nutrition - 50) < .03f &&
+            Math.Abs(day.Hour - (initialHour + 12) % 24) < .03f, "half day consumes half nutrition");
+        for (int i = ticksPerDay / 2; i < ticksPerDay + 1; i++) day.Tick(tick);
+        Check(day.Player.Nutrition < .03f && Math.Abs(day.Hour - initialHour) < .03f,
+            "full day consumes full nutrition and returns to same hour");
+        day.Player.Bag.Add("meal", 1);
+        Check(day.BeginEat("meal"), "daily meal");
+        day.Tick(World.MealSeconds);
+        Check(day.Player.Nutrition == 100, "one full meal replenishes a day of nutrition");
+
+        var settlement = Scenarios.Build(data, new Setup("lab", 231));
+        settlement.Command("template bedroom 1 1");
+        settlement.Command("template storage 7 1");
+        settlement.Command("items chest:8:2 bread 12");
+        settlement.Command("resident Free Human");
+        settlement.Command("move r0 8 3");
+        settlement.AutoVisits = false;
+        for (int i = 0; i < ticksPerDay * 3; i++) settlement.Tick(tick);
+        Check(settlement.Residents.Count == 1 && settlement.Eaten == 3,
+            $"one full meal per day for human resident, got {settlement.Eaten}");
+
         var world = new World(data);
         var player = world.Player;
         world.Tick(2);

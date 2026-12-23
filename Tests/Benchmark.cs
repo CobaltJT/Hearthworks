@@ -29,7 +29,7 @@ static class Benchmark
             if (active) foreach (var worker in w.Residents)
                 {
                     worker.Mind.NextSocial = worker.Mind.NextProject = 1;
-                    if (w.Wallet(worker).Balance > 0) worker.Hunger = 58;
+                    if (w.Wallet(worker).Balance > 0) worker.Hunger = Worker.MealThreshold;
                 }
             var m = w.Metrics = new();
             var ticks = new double[300];

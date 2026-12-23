@@ -58,7 +58,7 @@ public partial class World
     public void Tick(float dt)
     {
         using var sample = Metrics.Tick.Measure();
-        Player.Hunger = System.Math.Min(100, Player.Hunger + dt * .65f * Data.Races[Player.Stats.Race]);
+        AdvanceHunger(Player, dt);
         if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt * Player.WorkFactor))) Current = null;
         foreach (var a in Uses.Keys.ToArray()) AdvanceUse(a, dt);
         Work(dt);

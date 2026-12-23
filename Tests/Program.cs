@@ -351,7 +351,7 @@ Check(village.Residents.Count == 2 && village.Stock("meal") == 4 && village.Stoc
     village.Stock("wood") == 3, "two residents and mixed inputs");
 var after = World.Load(data, village.Save());
 Check(after.Residents.Select(x => x.Bed).Distinct().Count() == 2, "distinct beds");
-Sim(after, 180);
+Sim(after, data.Rules.DaySeconds);
 Check(after.Eaten >= 2 && after.Residents.All(x => x.Fatigue < 55) && after.Produced > 4, "autonomous daily loop");
 Console.WriteLine("PASS growth, cooking, daily activities and long-running production");
 
@@ -474,12 +474,12 @@ var migrated = World.Load(data, legacy.ToJsonString());
 Check(migrated.Seed == null && migrated.Player.Bag["wood"] == 16 && migrated.Fields.Count == 0, "v1 migration");
 Console.WriteLine("PASS tool gates, equipment conservation and v1 migration");
 
-var renewable = World.Generate(data with { Culture = data.Culture with { Grace = 500 } }, 123); // isolated field without housing
+var renewable = World.Generate(data with { Culture = data.Culture with { Grace = 2000 } }, 123); // isolated field without housing
 Put(renewable, chest, "chest");
 renewable.Chests[chest].Add("pip", 1);
 renewable.Designate(field, "greens");
 renewable.Residents.Add(new(door.Center));
-Sim(renewable, 500);
+Sim(renewable, data.Rules.DaySeconds * 4);
 Check(renewable.Eaten >= 4 && renewable.Stock("greens") >= 10 && renewable.Chests[chest].Free > 65, $"renewable food {renewable.Eaten} {renewable.Stock("greens")} {renewable.Chests[chest].Free}");
 Check(renewable.Residents[0].Stats.Skills[4] > 1, "farm specialization");
 Console.WriteLine("PASS renewable vegetables over multiple days without storage overflow");

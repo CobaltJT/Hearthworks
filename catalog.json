@@ -895,7 +895,7 @@
     "table": 6
   },
   "Rules": {
-    "DaySeconds": 180,
+    "DaySeconds": 300,
     "Practice": 0.15,
     "AttributeMax": 5
   },
@@ -966,8 +966,8 @@
     "Infernal": 0.96
   },
   "Culture": {
-    "MinInterval": 180,
-    "MaxInterval": 540,
+    "MinInterval": 300,
+    "MaxInterval": 900,
     "NoInnMultiplier": 12,
     "Visit": 180,
     "Grace": 180,

@@ -126,7 +126,7 @@ static class SocietyChecks
         poor.Policy.PublicFood = false;
         poor.Chests[store].Add("berry", 2);
         var hungry = poor.Residents[0];
-        hungry.Hunger = 85;
+        hungry.Hunger = 93;
         Check(!poor.Allowed(hungry, store, "berry"), "distribution policy");
         RunFor(poor, 35);
         Check(poor.Eaten == 1, "emergency access");
@@ -136,7 +136,7 @@ static class SocietyChecks
         var detour = Village(data);
         var visitor = detour.Residents.Single();
         detour.TransferFunds(detour.Player, visitor, 8);
-        visitor.Hunger = 66;
+        visitor.Hunger = 89;
         foreach (var c in stall.Neighbors()) detour.Objects.Add(c, "wall");
         RunFor(detour, 16);
         Check(visitor.Intent == null && visitor.Mind.LastFailure.Contains("route") && detour.Locked.Count == 0 && detour.Eaten == 0, "unreachable counter");
@@ -169,7 +169,7 @@ static class SocietyChecks
         RunFor(w, 45);
         Check(employee.Mind.Workplace == bench && w.Wallet(employee).Wages == 15 && w.Stock("plank") == 10, "productive contract");
         Check(employee.Stats.Equipped.ContainsValue("hammer") && w.Wallet(employee).Spent == 3, "tool purchase");
-        employee.Hunger = 70;
+        employee.Hunger = 89;
         RunFor(w, 26);
         Check(w.Eaten == 1 && employee.Hunger < 15 && w.Chests[stall]["bread"] == 11, "buy then eat");
         w.Player.Bag.Add("rock", w.Player.Bag.Free);
@@ -201,7 +201,7 @@ static class SocietyChecks
 
         var interrupted = Village(data);
         var buyer = interrupted.Residents.Single();
-        buyer.Hunger = 63;
+        buyer.Hunger = 89;
         buyer.Position = new Cell(19, 15).Center;
         buyer.Mind.Sociability = 1;
         buyer.Fatigue = 0;

@@ -11,17 +11,20 @@ public partial class Worker
     public Cell? Personal;
     public string Activity = "";
     public float CheckNeeds;
-    public bool Urgent => Hunger >= 80 || Fatigue >= 85;
-    public float Efficiency => Hunger >= 80 || Fatigue >= 85 ? .45f : 1;
+    public const float MealThreshold = 85, UrgentHunger = 90;
+    public bool Urgent => Hunger >= UrgentHunger || Fatigue >= 85;
+    public float Efficiency => Hunger >= UrgentHunger || Fatigue >= 85 ? .45f : 1;
 }
 
 public partial class World
 {
     public int Food => Foods.Sum(Stock);
+    void AdvanceHunger(Actor actor, float dt) =>
+        actor.Hunger = Math.Min(100, actor.Hunger + dt * 100f / Data.Rules.DaySeconds * Data.Races[actor.Stats.Race]);
     bool PersonalTime(Worker w, float dt)
     {
-        w.Hunger = Math.Min(100, w.Hunger + dt * .65f * Data.Races[w.Stats.Race]);
-        w.Fatigue = Math.Min(100, w.Fatigue + dt * .45f / (1 + .08f * (w.Stats.Endurance - 1)));
+        AdvanceHunger(w, dt);
+        w.Fatigue = Math.Min(100, w.Fatigue + dt * 81f / Data.Rules.DaySeconds / (1 + .08f * (w.Stats.Endurance - 1)));
         AdjustComfort(w, dt);
         w.CheckNeeds -= dt;
         if (w.Intent != null) return true;
@@ -48,7 +51,7 @@ public partial class World
         var here = Cell.At(w.Position);
         bool Available(Cell c) => (!Locked.Contains(c) || (w.Step != Step.Idle && (w.Store == c || w.Target == c))) &&
             Route(here, c) != null;
-        if (w.Hunger >= (urgent ? 80 : 45))
+        if (w.Hunger >= (urgent ? Worker.UrgentHunger : Worker.MealThreshold))
         {
             foreach (var food in Foods)
                 if (w.Effects[food] > 0)
@@ -57,7 +60,7 @@ public partial class World
                     if (UseEffects(w, food)) { Choose(w, "Eat", "Personal food reserve"); return true; }
                 }
         }
-        if (w.Hunger >= (urgent ? 80 : 45))
+        if (w.Hunger >= (urgent ? Worker.UrgentHunger : Worker.MealThreshold))
         {
             foreach (var c in Chests.Keys.OrderBy(c => Vector2.DistanceSquared(c.Center, w.Position)))
             {
@@ -94,7 +97,7 @@ public partial class World
                     foreach (var (site, id) in room.Contents)
                         if (id is "chair" or "seat" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
         }
-        if (urgent && w.Personal == null && Independent && w.Hunger >= 80 && Elapsed >= w.Mind.FailedUntil && Shops.Count > 0)
+        if (urgent && w.Personal == null && Independent && w.Hunger >= Worker.UrgentHunger && Elapsed >= w.Mind.FailedUntil && Shops.Count > 0)
         {
             var options = new System.Collections.Generic.List<Option>();
             Opportunities(w, options);

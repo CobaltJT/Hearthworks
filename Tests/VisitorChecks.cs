@@ -68,9 +68,9 @@ static class VisitorChecks
         Check(empty.Visitors.Count == 0 && inn.Visitors.Count == 0, "no scripted initial visitor");
         inn.NextFaction = "Ashen Dominion";
         var resumed = World.Load(data, inn.Save()); resumed.AutoVisits = true; resumed.NextFaction = inn.NextFaction;
-        int innTime = UntilVisit(inn, 2600);
-        Check(innTime == UntilVisit(resumed, 2600) && inn.Visitors[0].Stats.Faction == "Ashen Dominion", "saved progress and next visitor override");
-        int noInnTime = UntilVisit(empty, 33000);
+        int innTime = UntilVisit(inn, 4400);
+        Check(innTime == UntilVisit(resumed, 4400) && inn.Visitors[0].Stats.Faction == "Ashen Dominion", "saved progress and next visitor override");
+        int noInnTime = UntilVisit(empty, 55000);
         Check(noInnTime > innTime * 10, "measured no-inn frequency");
         Console.WriteLine($"PASS visitor rate (seed 231: inn {(innTime + 80) / 4f:0.0}s, no inn {(noInnTime + 80) / 4f:0.0}s)");
 

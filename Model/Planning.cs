@@ -13,7 +13,7 @@ public partial class World
         using var sample = Metrics.Markets.Measure();
         var tool = Data.Society.Careers[w.Mind.Profession].Tool;
         if (Shops.Count == 0) return;
-        bool hungry = w.Hunger >= 45;
+        bool hungry = w.Hunger >= Worker.MealThreshold;
         bool freeMeal = hungry && Chests.Keys.Take(16).Any(c => Foods.Any(id => Allowed(w, c, id)) && Route(Cell.At(w.Position), c) != null);
         foreach (var (site, stall) in Shops.Take(12))
         {
