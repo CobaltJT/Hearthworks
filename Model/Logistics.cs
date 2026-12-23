@@ -24,24 +24,24 @@ public partial class World
     public Dictionary<Cell, Station> Stations = new();
     public bool IsStation(string? id) => id != null && Data.Recipes.Any(r => r.Station == id);
     public int RoomFor(Cell c, string id) => Policies[c].Room(Chests[c], id);
-    public bool SetLimit(Cell c, string id, int limit)
+    public bool SetLimit(Actor actor, Cell c, string id, int limit)
     {
-        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
+        if (!IsControlled(actor) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
         Policies[c].Limits[id] = limit; return true;
     }
 
-    public bool Transfer(Cell c, string id, bool deposit, int n)
+    public bool Transfer(Actor actor, Cell c, string id, bool deposit, int n)
     {
-        if (Shops.ContainsKey(c) || !Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
-        return deposit ? RoomFor(c, id) >= n && Player.Bag.Transfer(chest, id, n) : chest.Transfer(Player.Bag, id, n);
+        if (!IsControlled(actor) || Shops.ContainsKey(c) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
+        return deposit ? RoomFor(c, id) >= n && actor.Bag.Transfer(chest, id, n) : chest.Transfer(actor.Bag, id, n);
     }
 
-    public bool Unload(Cell c)
+    public bool Unload(Actor actor, Cell c)
     {
-        if (!Access(Player, c) || !Player.Near(c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
+        if (!IsControlled(actor) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
         foreach (var bag in new[] { station.Output, station.Input })
             foreach (var (id, n) in bag.Items.ToArray())
-                if (bag.Transfer(Player.Bag, id, System.Math.Min(n, Player.Bag.Free))) return true;
+                if (bag.Transfer(actor.Bag, id, System.Math.Min(n, actor.Bag.Free))) return true;
         return false;
     }
 

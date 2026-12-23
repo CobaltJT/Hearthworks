@@ -64,14 +64,14 @@ public partial class Main
 
         void SetDoor(Cell door, Cell from, string action)
         {
-            var playerPosition = world.Player.Position;
+            var playerPosition = LocalActor.Position;
             try
             {
-                world.Player.Position = from.Center;
-                if (!world.Begin(world.Player, door, action))
+                LocalActor.Position = from.Center;
+                if (!world.Begin(LocalActor, door, action))
                     throw new InvalidOperationException($"Could not {action} door at {door}.");
             }
-            finally { world.Player.Position = playerPosition; }
+            finally { LocalActor.Position = playerPosition; }
         }
 
         void CheckDoor(Cell door, Cell from, Cell to)

@@ -120,8 +120,7 @@ public partial class World
                 (j.Kind == Step.Craft && !Access(w, j.From))) continue;
             if (!cargo && (Vector2.Distance(w.Position, j.From.Center) + Vector2.Distance(j.From.Center, j.To.Center) > TravelLimit))
             { w.Failure = "Trip exceeds distance limit"; continue; }
-            if (Locked.Contains(j.To) || Current?.Station == j.To ||
-                (!cargo && (Locked.Contains(j.From) || Current?.Station == j.From))) continue;
+            if (Locked.Contains(j.To) || (!cargo && Locked.Contains(j.From))) continue;
             if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
             { Log?.Add(Elapsed, "navigationFailure", w, j.Item); w.Failure = "No route to " + j.Item; continue; }
             var resource = j.Kind == Step.Gather ? Data.Resources[At(j.From)!] : null;

@@ -84,15 +84,15 @@ public partial class World
         }
     }
 
-    public bool Market(Cell c, bool enable)
+    public bool Market(Actor actor, Cell c, bool enable)
     {
-        if (!Player.Near(c) || !Chests.ContainsKey(c) || Locked.Contains(c) || Owners.ContainsKey(c) || Unclaimed.Contains(c)) return false;
+        if (!IsControlled(actor) || !actor.Near(c) || !Chests.ContainsKey(c) || Locked.Contains(c) || Owners.ContainsKey(c) || Unclaimed.Contains(c)) return false;
         if (!enable) return Shops.Remove(c);
         return Shops.TryAdd(c, new());
     }
-    public bool Price(Cell c, string id, int price, bool request = false)
+    public bool Price(Actor actor, Cell c, string id, int price, bool request = false)
     {
-        if (!Shops.TryGetValue(c, out var shop) || !Player.Near(c) || Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) || item.BuildMaterials != null || price < 0 || price > 999) return false;
+        if (!IsControlled(actor) || !Shops.TryGetValue(c, out var shop) || !actor.Near(c) || Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) || item.BuildMaterials != null || price < 0 || price > 999) return false;
         var list = request ? shop.Requests : shop.Prices;
         if (price == 0) list.Remove(id);
         else list[id] = price;

@@ -39,7 +39,7 @@ public partial class World
                     for (int dy = -radius; dy <= radius; dy++)
                     {
                         Cell c = new(x + dx, y + dy);
-                        if (Inside(c) && dx * dx + dy * dy <= radius * radius && Vector2.Distance(c.Center, world.Player.Position) > 6)
+                        if (Inside(c) && dx * dx + dy * dy <= radius * radius && Vector2.Distance(c.Center, world.Founder.Position) > 6)
                             world.Landscape[c] = type;
                     }
             }
@@ -83,7 +83,7 @@ public partial class World
         foreach (var (c, site) in Depleted.ToArray())
         {
             if (site.Due > Elapsed || At(c) != null || Floors.Contains(c) || Plans.ContainsKey(c) || Fields.ContainsKey(c) ||
-                Locked.Contains(c) || Touches(Player.Position, c) || Residents.Concat(Visitors).Any(w => Touches(w.Position, c))) continue;
+                Locked.Contains(c) || Occupied(c)) continue;
             dirtyPaths = true;
             Objects[c] = site.Id; Depleted.Remove(c);
             foreach (var room in Rooms.Where(r => r.Cells.Contains(c))) room.Contents[c] = site.Id;

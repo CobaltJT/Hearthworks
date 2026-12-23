@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Hearth;
 
@@ -40,13 +41,13 @@ public partial class World
 
     record IdentityState(Person[] Guests, Pack[] Personal, List<Garden> Gardens, Dictionary<string, int> Reputation, List<Standing> History, int Serial, Pack Returned, double VisitProgress = 0, int VisitRoll = 0, Dictionary<Guid, VisitorTour>? Tours = null);
     record Snapshot(int Version, Structure[] Objects, Cell[] Floors, Cell[] Closed, Cell[] Gathering,
-        Person Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
-        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null, IdentityState? Culture = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Person? Player, Person[] Residents, Pending[] Orders, Drawing[] Plans,
+        float Arrival, float Elapsed, float Busy, float Population, int Produced, int Eaten, Region? Region = null, Society? Society = null, IdentityState? Culture = null, Person[]? ControlledActors = null);
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
 
     public string Save()
     {
-        Person Capture(Actor a) => new((a as Worker)?.Id ?? Guid.Empty, a.Position, Pack.Capture(a.Bag),
+        Person Capture(Actor a) => new(a.Id, a.Position, Pack.Capture(a.Bag),
             a.Hunger, a.Fatigue, (a as Worker)?.Bed, (a as Worker)?.Priorities ?? Array.Empty<int>(), a.Stats);
         var structures = Objects.Select(pair =>
         {
@@ -58,17 +59,17 @@ public partial class World
         var orders = Orders.Select(p => new Pending(p.Key, p.Value.Recipe.Product, p.Value.Target,
             p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
         var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
-        return JsonSerializer.Serialize(new Snapshot(4, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
-            Capture(Player), Residents.Select(Capture).ToArray(), orders, plans, 0, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
+        return JsonSerializer.Serialize(new Snapshot(5, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
+            null, Residents.Select(Capture).ToArray(), orders, plans, 0, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
             new(Visitors.Select(Capture).ToArray(), Visitors.Select(v => Pack.Capture(v.Effects)).ToArray(), Gardens, Reputation, Events, serial, Pack.Capture(LostAndFound),
-                visitProgress, visitRoll, Visitors.Where(v => v.Tour != null).ToDictionary(v => v.Id, v => v.Tour!))), Options);
+                visitProgress, visitRoll, Visitors.Where(v => v.Tour != null).ToDictionary(v => v.Id, v => v.Tour!)), controlledActors.Select(Capture).ToArray()), Options);
     }
 
     // Only durable state survives. Carried goods are returned by the normal recovery job.
     public static World Load(Catalog catalog, string json)
     {
         var save = JsonSerializer.Deserialize<Snapshot>(json, Options);
-        if (save?.Version is not (1 or 2 or 3 or 4)) throw new InvalidDataException("Unsupported save version");
+        if (save?.Version is not (1 or 2 or 3 or 4 or 5)) throw new InvalidDataException("Unsupported save version");
         var w = new World(catalog)
         {
             Floors = new(save.Floors),
@@ -88,8 +89,23 @@ public partial class World
             if (obj.Storage != null) { w.Chests[c] = obj.Storage.Restore(); w.Policies[c] = obj.Rules!; }
             if (obj.Input != null) w.Stations[c] = new() { Input = obj.Input.Restore(), Output = obj.Output!.Restore() };
         }
-        var p = save.Player;
-        w.Player = new(p.Position) { Bag = p.Bag.Restore(), Hunger = p.Hunger, Fatigue = p.Fatigue, Stats = p.Stats ?? new() };
+        Actor RestoreActor(Person person, Guid id) => new(person.Position)
+        { Id = id, Bag = person.Bag.Restore(), Hunger = person.Hunger, Fatigue = person.Fatigue, Stats = person.Stats ?? new() };
+        w.controlledActors.Clear();
+        if (save.Version < 5)
+            w.controlledActors.Add(RestoreActor(save.Player ?? throw new InvalidDataException("Missing legacy founder"), Guid.Empty));
+        else
+        {
+            var actors = save.ControlledActors;
+            if (actors == null || actors.Length == 0 || actors[0].Id != Guid.Empty)
+                throw new InvalidDataException("Missing controlled actor roster or founder identity");
+            foreach (var actor in actors)
+            {
+                if (actor.Id == TownId || w.controlledActors.Any(a => a.Id == actor.Id))
+                    throw new InvalidDataException("Duplicate or reserved controlled actor identity");
+                w.controlledActors.Add(RestoreActor(actor, actor.Id));
+            }
+        }
         foreach (var a in save.Residents)
             w.Residents.Add(new(a.Position) { Id = a.Id, Bag = a.Bag.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Bed = a.Bed, Stats = a.Stats ?? new() { Name = "Settler " + (w.Residents.Count + 1) }, Priorities = a.Priorities.Length == 4 ? a.Priorities.Append(2).ToArray() : a.Priorities });
         foreach (var o in save.Orders)
@@ -127,7 +143,7 @@ public partial class World
                 w.Money.Accounts.Values.Any(a => a.Balance < 0) || w.AvailableFunds < 0)
                 throw new InvalidDataException("Inconsistent currency ledger");
         }
-        if (save.Version == 4)
+        if (save.Version >= 4)
         {
             var state = save.Culture ?? throw new InvalidDataException("Missing identity");
             w.Gardens = state.Gardens; w.Reputation = state.Reputation; w.Events = state.History; w.serial = state.Serial;
@@ -160,6 +176,9 @@ public partial class World
                 station.Prices.Remove(id);
                 station.Requests.Remove(id);
             }
+        if (w.Actors.Select(a => a.Id).Distinct().Count() != w.Actors.Count() || w.Actors.Any(a => a.Id == TownId))
+            throw new InvalidDataException("Duplicate or reserved actor identity");
+        foreach (var actor in w.controlledActors) w.Money.Get(actor.Id);
         w.Changed();
         w.EvaluateTown();
         return w;

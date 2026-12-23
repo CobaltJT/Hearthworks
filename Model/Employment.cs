@@ -13,9 +13,9 @@ public partial class Worker
 public partial class World
 {
     public Dictionary<Cell, Opening> Openings = new();
-    public bool Offer(Cell c, string career, int seats, int wage, bool meals)
+    public bool Offer(Actor actor, Cell c, string career, int seats, int wage, bool meals)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || Residents.Any(r => r.Mind.Workplace == c && r.Due > 0) || !Shared(c) || !Stations.ContainsKey(c) ||
+        if (!IsControlled(actor) || !actor.Near(c) || Locked.Contains(c) || Residents.Any(r => r.Mind.Workplace == c && r.Due > 0) || !Shared(c) || !Stations.ContainsKey(c) ||
             !Data.Society.Careers.TryGetValue(career, out var job) || job.Site != null && job.Site != At(c) ||
             seats < 0 || wage < 0 || wage > 100) return false;
         CloseOffice(c);

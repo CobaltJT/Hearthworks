@@ -68,8 +68,8 @@ public partial class Main
                         VisitPhase.ToInn => "Walking to the inn", VisitPhase.Eating => "Eating at the inn", VisitPhase.Resting => "Resting at the inn",
                         VisitPhase.Leaving => "Leaving the area", _ => "Passing through"
                     });
-                    Row(622, s.RetryInvite > world.Elapsed ? "Retry shortly" : "Invite in person", () => Action(world.Invite(w), world.Player.Near(Cell.At(w.Position)) ? offer.Reason : "Walk closer"), offer.Accept);
-                    Row(677, "Greet", () => Action(world.Meet(world.Player, w)));
+                    Row(622, s.RetryInvite > world.Elapsed ? "Retry shortly" : "Invite in person", () => Action(world.Invite(LocalActor, w), LocalActor.Near(Cell.At(w.Position)) ? offer.Reason : "Walk closer"), offer.Accept);
+                    Row(677, "Greet", () => Action(world.Meet(LocalActor, w)));
                 }
                 else
                 {

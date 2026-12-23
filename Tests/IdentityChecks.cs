@@ -54,13 +54,13 @@ static class IdentityChecks
             Put(new(21, 12), "table"); w.Gardens.Add(new(new(19, 7), new(22, 9)));
             Put(new(20, 8), "tree"); Put(new(21, 8), "planter"); Put(new(22, 8), "hedge");
         }
-        w.RebuildRooms(); w.EvaluateTown(); w.Player.Position = new Cell(12, 9).Center;
+        w.RebuildRooms(); w.EvaluateTown(); w.Founder.Position = new Cell(12, 9).Center;
         return w;
     }
     static Worker Candidate(World w, string key, string role = "Laborer")
     {
         var v = w.Visit()!;
-        v.Position = w.Player.Position;
+        v.Position = w.Founder.Position;
         v.Stats.Faction = v.Stats.Origin = key; v.Stats.Interest = role;
         return v;
     }
@@ -82,18 +82,18 @@ static class IdentityChecks
         visitor.Stats.Race = "Dwarf";
         var old = a.Probability[March];
         a.Adjust(March, -500, "test", visitor);
-        Check(a.Probability[March] < old && !a.Invite(visitor), "trust");
+        Check(a.Probability[March] < old && !a.Invite(a.Founder, visitor), "trust");
         a.Adjust(March, 500, "recover", visitor);
-        Check(!a.Invite(visitor), "cooldown");
+        Check(!a.Invite(a.Founder, visitor), "cooldown");
         a = World.Load(data, a.Save()); visitor = a.Visitors.Single();
         Check(visitor.Stats.RetryInvite > 0 && visitor.Stats.Race == "Dwarf" && visitor.Stats.Origin == March && a.Events.Count == 2, "guest persistence");
         a.Elapsed += 6;
-        Check(a.Invite(visitor) && a.Residents.Single() == visitor && !a.Visitors.Any(), "same identity");
-        Check(!a.Invite(Candidate(a, March)), "occupied bed");
-        var legacy = JsonNode.Parse(a.Save())!.AsObject(); legacy["Version"] = 3; legacy.Remove("Culture");
+        Check(a.Invite(a.Founder, visitor) && a.Residents.Single() == visitor && !a.Visitors.Any(), "same identity");
+        Check(!a.Invite(a.Founder, Candidate(a, March)), "occupied bed");
+        var legacy = ActorChecks.Legacy(a, 3); legacy.Remove("Culture");
         legacy["Residents"]![0]!["Stats"]!.AsObject().Remove("Race");
         Check(World.Load(data, legacy.ToJsonString()).Residents.Single().Stats.Race == "Human", "v3 migration");
-        Check(b.Green.Count > 0 && b.Invite(Candidate(b, Green)), "garden house");
+        Check(b.Green.Count > 0 && b.Invite(b.Founder, Candidate(b, Green)), "garden house");
         b = World.Load(data, b.Save());
         var elf = b.Residents.Single();
         b.ReviewCulture(elf);
@@ -102,30 +102,30 @@ static class IdentityChecks
         Check(elf.Stats.Culture < happy && elf.Stats.UnhappySince >= 0, "garden lost");
         var recipe = data.Recipes.Single(r => r.Product == "ornate");
         Check(c.Level(saw) == 3 && c.Level(new(14, 15)) == 2 && c.Ready(saw, recipe) && c.Boost(saw) > 1, "equipment compatibility");
-        c.Player.Position = new Cell(13, 13).Center;
-        foreach (var (id, n) in recipe.Input) c.Player.Bag.Add(id, n);
-        c.Start(recipe, saw);
+        c.Founder.Position = new Cell(13, 13).Center;
+        foreach (var (id, n) in recipe.Input) c.Founder.Bag.Add(id, n);
+        c.Start(c.Founder, recipe, saw);
         c.Tick(recipe.Seconds * .9f);
-        Check(c.Player.Bag["ornate"] == 1 && c.Current == null, "faster advanced craft");
-        c.Player.Position = new Cell(12, 9).Center;
-        Check(!c.Invite(Candidate(c, Iron, "Cook")) && c.Invite(Candidate(c, Iron, "Woodworker")) && c.Slots(saw) == 0, "job fit");
+        Check(c.Founder.Bag["ornate"] == 1 && c.CraftFor(c.Founder) == null, "faster advanced craft");
+        c.Founder.Position = new Cell(12, 9).Center;
+        Check(!c.Invite(c.Founder, Candidate(c, Iron, "Cook")) && c.Invite(c.Founder, Candidate(c, Iron, "Woodworker")) && c.Slots(saw) == 0, "job fit");
         c.Objects[new(14, 14)] = "rack"; c.RebuildRooms();
         c.Orders[saw] = new(recipe, 1, false);
         Check(!c.Ready(saw, recipe) && !c.Schedule().Any() && c.Orders[saw].Status.Contains("jig"), "removed required jig");
         c.Objects.Remove(new(15, 14)); c.RebuildRooms(); Check(c.Level(saw) == 1, "duplicate rack");
-        Check(d.Invite(Candidate(d, Ash)), "valuable housing");
+        Check(d.Invite(d.Founder, Candidate(d, Ash)), "valuable housing");
         var poor = Scenario(data, 'C');
         foreach (var tile in poor.Rooms.Single().Cells.Where(t => poor.At(t) == null && t.X != 12)) poor.Objects[tile] = "chair";
         poor.RebuildRooms();
         var rich = Candidate(poor, Ash); poor.Adjust(Ash, 50, "test", rich);
-        Check(!poor.Invite(rich) && poor.Assess(rich).Reason.Contains("value"), "spam and reputation bypass");
-        foreach (var name in new[] { Ash, Green, Iron, March }) Check(mixed.Invite(Candidate(mixed, name, name == Iron ? "Woodworker" : "Laborer")), "mixed " + name);
+        Check(!poor.Invite(poor.Founder, rich) && poor.Assess(rich).Reason.Contains("value"), "spam and reputation bypass");
+        foreach (var name in new[] { Ash, Green, Iron, March }) Check(mixed.Invite(mixed.Founder, Candidate(mixed, name, name == Iron ? "Woodworker" : "Laborer")), "mixed " + name);
         mixed = World.Load(data, mixed.Save());
         Check(mixed.Residents.Count == 4 && mixed.Level(saw) == 3 && mixed.Gardens.Count == 2 && mixed.Reputation.Count == 4, "mixed save");
         foreach (var member in mixed.Residents) mixed.ReviewCulture(member);
         Check(mixed.Residents.All(w => w.Stats.UnhappySince < 0), "four suitable homes");
         var resident = e.Residents.Single();
-        resident.Bag.Add("stone", 2); resident.Effects.Add("berry", 1); e.TransferFunds(e.Player, resident, 2);
+        resident.Bag.Add("stone", 2); resident.Effects.Add("berry", 1); e.TransferFunds(e.Founder, resident, 2);
         e.Owners[store] = resident.Id;
         e.ReviewCulture(resident); e.Elapsed += data.Culture.Grace - 1; e.ReviewCulture(resident);
         Check(e.Residents.Count == 1, "grace");
@@ -134,8 +134,8 @@ static class IdentityChecks
         var empty = new World(data);
         var guest = empty.Visit()!;
         Check(guest.Stats.LeaveAt > empty.Elapsed && !empty.Actions(guest, new(20, 17)).Any(), "visitor permissions");
-        empty.Player.Position = guest.Position;
-        Check(empty.Meet(empty.Player, guest), "explicit greeting");
+        empty.Founder.Position = guest.Position;
+        Check(empty.Meet(empty.Founder, guest), "explicit greeting");
         guest.Stats.LeaveAt = empty.Elapsed; empty.Tick(.1f);
         Check(!empty.Visitors.Contains(guest) && empty.Locked.Count == 0 && empty.Reputation[guest.Stats.Faction] == 1, "expiry");
         Console.WriteLine("PASS identity A-F, distributions, recruitment, equipment, departure and migration");
@@ -145,7 +145,7 @@ static class IdentityChecks
         var w = Scenario(data, 'F');
         var visitor = Candidate(w, Iron, "Woodworker");
         var room = w.Rooms.First();
-        var resident = new Worker(w.Player.Position) { Bed = new(21, 11) };
+        var resident = new Worker(w.Founder.Position) { Bed = new(21, 11) };
         w.Residents.Add(resident);
         void Time(string name, Action action)
         {

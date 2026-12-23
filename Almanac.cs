@@ -29,7 +29,7 @@ public partial class Main
     void TargetSite(Cell c)
     {
         Locate(c);
-        if (world.Player.Near(c)) Interact(c);
+        if (LocalActor.Near(c)) Interact(c);
     }
 
     void Paint(Cell c)
@@ -220,7 +220,7 @@ public partial class Main
     {
         Browse(world.Residents.Count + 1, "Character");
         Worker? w = index == 0 ? null : world.Residents[index - 1];
-        Actor a = w ?? world.Player;
+        Actor a = w ?? LocalActor;
         var s = a.Stats;
         Row(315, s.Name + "   /   Locate", () => { Locate(Cell.At(a.Position)); follow = w; });
         Note(380, $"Strength {s.Strength}   Dexterity {s.Dexterity}   Endurance {s.Endurance}");
@@ -232,7 +232,7 @@ public partial class Main
                 bool worn = s.Equipped.ContainsValue(id);
                 Row(y, $"{NameOf(id)}   {gear.Slot}  +{gear.Bonus:0.##}", () =>
                 {
-                    if (!world.Equip(a, id)) Say("Need gear, free space and idle wearer nearby");
+                    if (!world.Equip(LocalActor, a, id)) Say("Need gear, free space and idle wearer nearby");
                 }, worn); y += 46;
             }
             Note(690, "Gold means equipped. Click to toggle.");
@@ -265,9 +265,9 @@ public partial class Main
         Row(325, $"{NameOf(world.At(c)!)}   {XY(c)}   /   Visit", () => TargetSite(c));
         Row(375, "Owner   " + world.Owner(c) + "   >", () =>
         {
-            Guid?[] choices = new Guid?[] { null, Guid.Empty }.Concat(world.Residents.Select(w => (Guid?)w.Id)).ToArray();
+            Guid?[] choices = new Guid?[] { null }.Concat(world.ControlledActors.Select(a => (Guid?)a.Id)).Concat(world.Residents.Select(w => (Guid?)w.Id)).ToArray();
             int i = world.Owners.TryGetValue(c, out var id) ? Array.IndexOf(choices, id) : 0;
-            if (!world.AssignOwner(c, world.Unclaimed.Contains(c) ? null : choices[(i + 1) % choices.Length])) Say("Move closer and wait for idle");
+            if (!world.AssignOwner(LocalActor, c, world.Unclaimed.Contains(c) ? null : choices[(i + 1) % choices.Length])) Say("Move closer and wait for idle");
         });
         if (world.Orders.TryGetValue(c, out var order))
         {

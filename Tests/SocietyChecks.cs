@@ -16,8 +16,8 @@ static class SocietyChecks
     }
     static void Put(World w, Cell c, string item)
     {
-        foreach (var (material, count) in w.BuildCost(item)) Check(w.Player.Bag.Add(material, count), "fixture material");
-        Check(w.Place(c, item), "Install " + item + " " + c);
+        foreach (var (material, count) in w.BuildCost(item)) Check(w.Founder.Bag.Add(material, count), "fixture material");
+        Check(w.Place(w.Founder, c, item), "Install " + item + " " + c);
     }
     static void Audit(World w)
     {
@@ -33,7 +33,7 @@ static class SocietyChecks
         w.Chests[store].Add("wood", 20);
         w.Chests[stall].Add("bread", 12);
         w.Chests[stall].Add("hammer", 1);
-        Check(w.Market(stall, true) && w.Price(stall, "bread", 2) && w.Price(stall, "hammer", 3), "open market");
+        Check(w.Market(w.Founder, stall, true) && w.Price(w.Founder, stall, "bread", 2) && w.Price(w.Founder, stall, "hammer", 3), "open market");
         w.Residents.Add(new(center.Center));
         return w;
     }
@@ -43,19 +43,19 @@ static class SocietyChecks
         {
             var w = Village(data);
             w.Residents.Add(new(center.Center));
-            if (name != "jobless") w.Offer(bench, "Carpenter", 2, 2, true);
+            if (name != "jobless") w.Offer(w.Founder, bench, "Carpenter", 2, 2, true);
             if (name != "shortage") w.Chests[store].Add("berry", 40);
-            if (name == "unequal") w.TransferFunds(w.Player, w.Residents[0], 60);
+            if (name == "unequal") w.TransferFunds(w.Founder, w.Residents[0], 60);
             if (name == "broken") w.Chests[store].Remove("wood", 20);
             if (name == "competition")
             {
                 w.Chests[store].Add("plank", 4);
-                Check(w.Commission(new(21, 18), "wall") && w.Commission(new(23, 18), "wall"), "two commissions");
-                Check(!w.Commission(new(23, 18), "wall"), "no duplicate");
+                Check(w.Commission(w.Founder, new(21, 18), "wall") && w.Commission(w.Founder, new(23, 18), "wall"), "two commissions");
+                Check(!w.Commission(w.Founder, new(23, 18), "wall"), "no duplicate");
             }
             if (name != "homeless")
             {
-                w.Gather(w.Player, new(20, 17)); w.Player.Position = new(22, 17.5f);
+                w.Gather(w.Founder, new(20, 17)); w.Founder.Position = new(22, 17.5f);
                 for (int x = 20; x <= 23; x++) for (int y = 17; y <= 19; y++)
                     {
                         if (y == 18 && x is 21 or 22 || new Cell(x, y) == stall || w.At(new(x, y)) != null || w.Plans.ContainsKey(new(x, y))) continue;
@@ -63,7 +63,7 @@ static class SocietyChecks
                     }
                 if (name != "competition") { Put(w, new(21, 18), "bed"); Put(w, new(22, 18), "bed"); }
             }
-            w.Configure(bench, data.Recipes[1], 20, true);
+            w.Configure(w.Founder, bench, data.Recipes[1], 20, true);
             int changes = 0;
             string previous = "";
             for (int i = 0; i < 80; i++)
@@ -75,7 +75,7 @@ static class SocietyChecks
                 {
                     if (name == "shortage") w.Chests[store].Add("berry", 20);
                     if (name == "broken") w.Chests[store].Add("wood", 20);
-                    if (name == "jobless") w.Offer(bench, "Carpenter", 2, 2, true);
+                    if (name == "jobless") w.Offer(w.Founder, bench, "Carpenter", 2, 2, true);
                 }
                 if (i == 40) w = World.Load(data, w.Save());
                 var role = w.Residents[0].Mind.Profession;
@@ -100,14 +100,14 @@ static class SocietyChecks
         var controlled = Village(data);
         controlled.Policy.Recruit = false;
         controlled.Policy.Mode = Control.Managed;
-        controlled.Offer(bench, "Carpenter", 1, 2, true);
+        controlled.Offer(controlled.Founder, bench, "Carpenter", 1, 2, true);
         RunFor(controlled, 55);
         Check(controlled.Residents.First().Mind.Workplace == null, "managed behavior");
         controlled.Policy.Mode = Control.Mixed;
         RunFor(controlled, 6);
         Check(controlled.Residents.First().Mind.Workplace == bench, "mixed job search");
-        var old = System.Text.Json.Nodes.JsonNode.Parse(controlled.Save())!.AsObject();
-        old["Version"] = 2; old.Remove("Society");
+        var old = ActorChecks.Legacy(controlled, 2);
+        old.Remove("Society");
         foreach (var actor in old["Residents"]!.AsArray())
         {
             actor!["Stats"]!.AsObject().Remove("Mind");
@@ -119,10 +119,10 @@ static class SocietyChecks
         Audit(World.Load(data, migrated.Save()));
         Console.WriteLine("PASS managed and mixed employment, v2 migration and one-time currency grants");
         var poor = Village(data with { Society = data.Society with { Treasury = 0 } });
-        poor.Price(stall, "wood", 2, true);
-        poor.Player.Bag.Add("wood", 1);
-        Check(!poor.Trade(poor.Player, stall, "wood", false) && poor.Player.Bag["wood"] == 1, "no debt");
-        Check(poor.TransferFunds(poor.Player, null, 5) && poor.Trade(poor.Player, stall, "wood", false), "refunded treasury");
+        poor.Price(poor.Founder, stall, "wood", 2, true);
+        poor.Founder.Bag.Add("wood", 1);
+        Check(!poor.Trade(poor.Founder, stall, "wood", false) && poor.Founder.Bag["wood"] == 1, "no debt");
+        Check(poor.TransferFunds(poor.Founder, null, 5) && poor.Trade(poor.Founder, stall, "wood", false), "refunded treasury");
         poor.Policy.PublicFood = false;
         poor.Chests[store].Add("berry", 2);
         var hungry = poor.Residents[0];
@@ -135,7 +135,7 @@ static class SocietyChecks
 
         var detour = Village(data);
         var visitor = detour.Residents.Single();
-        detour.TransferFunds(detour.Player, visitor, 8);
+        detour.TransferFunds(detour.Founder, visitor, 8);
         visitor.Hunger = 89;
         foreach (var c in stall.Neighbors()) detour.Objects.Add(c, "wall");
         RunFor(detour, 16);
@@ -147,15 +147,15 @@ static class SocietyChecks
 
         var business = Village(data);
         business.Chests[store].Add("plank", 4);
-        business.Offer(bench, "Carpenter", 1, 2, false);
+        business.Offer(business.Founder, bench, "Carpenter", 1, 2, false);
         RunFor(business, 65);
         var bid = business.Petitions.Single();
         Check(bid.Item == "chest" && !bid.Approved, "operator proposal");
         Check(business.Reject(bid) && !business.Orders.Any(), "decline without side effects");
         business.Policy.Budget = 2;
-        Check(!business.Commission(new(23, 18), "chest"), "cap");
+        Check(!business.Commission(business.Founder, new(23, 18), "chest"), "cap");
         business.Policy.Budget = 5;
-        Check(business.Commission(new(23, 18), "chest") && business.Orders[bench].Recipe.Product == "chest", "commission production");
+        Check(business.Commission(business.Founder, new(23, 18), "chest") && business.Orders[bench].Recipe.Product == "chest", "commission production");
         RunFor(business, 40);
         Check(business.At(new(23, 18)) == "chest" && business.Stock("plank") == 0 && !business.Petitions.Any(), "commission completion");
         Audit(business);
@@ -164,19 +164,19 @@ static class SocietyChecks
         var w = Village(data with { Culture = data.Culture with { Grace = 500 } });
         var employee = w.Residents.Single();
         Check(!w.Trade(employee, stall, "bread", true) && w.Chests[stall]["bread"] == 12, "insolvent");
-        Check(!w.Transfer(stall, "bread", false, 1) && w.Food == 0, "no free market access");
-        Check(w.Offer(bench, "Carpenter", 2, 3, true) && w.Configure(bench, data.Recipes[1], 10, false), "hire");
+        Check(!w.Transfer(w.Founder, stall, "bread", false, 1) && w.Food == 0, "no free market access");
+        Check(w.Offer(w.Founder, bench, "Carpenter", 2, 3, true) && w.Configure(w.Founder, bench, data.Recipes[1], 10, false), "hire");
         RunFor(w, 45);
         Check(employee.Mind.Workplace == bench && w.Wallet(employee).Wages == 15 && w.Stock("plank") == 10, "productive contract");
         Check(employee.Stats.Equipped.ContainsValue("hammer") && w.Wallet(employee).Spent == 3, "tool purchase");
         employee.Hunger = 89;
         RunFor(w, 26);
         Check(w.Eaten == 1 && employee.Hunger < 15 && w.Chests[stall]["bread"] == 11, "buy then eat");
-        w.Player.Bag.Add("rock", w.Player.Bag.Free);
-        int before = w.Wallet(w.Player).Balance;
-        Check(!w.Trade(w.Player, stall, "bread", true) && before == w.Wallet(w.Player).Balance && w.Chests[stall]["bread"] == 11, "atomic full");
-        w.Player.Bag.Remove("rock", 160);
-        Check(w.Trade(w.Player, stall, "bread", true) && w.Price(stall, "bread", 1, true) && w.Trade(w.Player, stall, "bread", false), "player buys and sells");
+        w.Founder.Bag.Add("rock", w.Founder.Bag.Free);
+        int before = w.Wallet(w.Founder).Balance;
+        Check(!w.Trade(w.Founder, stall, "bread", true) && before == w.Wallet(w.Founder).Balance && w.Chests[stall]["bread"] == 11, "atomic full");
+        w.Founder.Bag.Remove("rock", 160);
+        Check(w.Trade(w.Founder, stall, "bread", true) && w.Price(w.Founder, stall, "bread", 1, true) && w.Trade(w.Founder, stall, "bread", false), "player buys and sells");
         Audit(w);
         Console.WriteLine("PASS paid occupation, market, personal tool, atomic failures and wage circulation");
 
@@ -185,15 +185,15 @@ static class SocietyChecks
         Check(employee.Mind.Workplace == bench && w.Wallet(employee).Wages == 15 && w.Shops.Count == 1, "contract and ledger persistence");
         var stranger = new Worker(employee.Position);
         w.Residents.Add(stranger);
-        Check(w.AssignOwner(store, employee.Id) && !w.Access(stranger, store), "private property");
+        Check(w.AssignOwner(w.Founder, store, employee.Id) && !w.Access(stranger, store), "private property");
         Check(w.Join(stranger, employee) && w.Access(stranger, store) && !w.May(stranger, store, Permit.Transfer) && !w.May(stranger, store, Permit.Modify), "family use only");
         Check(w.Meet(employee, stranger) && !w.Meet(employee, stranger), "social cooldown");
         w.Policy.Mode = Control.Autonomous;
         RunFor(w, 120);
         Check(employee.Stats.Bonds[stranger.Id].Familiarity > 4, "autonomous conversations");
-        stranger.Position = w.Player.Position;
-        w.Player.Bag.Add("soap", 1);
-        Check(w.Meet(w.Player, stranger, "soap") && stranger.Effects["soap"] == 1, "personal gift");
+        stranger.Position = w.Founder.Position;
+        w.Founder.Bag.Add("soap", 1);
+        Check(w.Meet(w.Founder, stranger, "soap") && stranger.Effects["soap"] == 1, "personal gift");
         var copy = World.Load(data, w.Save());
         Check(copy.Residents[1].Effects["soap"] == 1 && copy.Residents[1].Stats.Bonds.ContainsKey(Guid.Empty) &&
             copy.Family(copy.Residents[1]) == copy.Residents[0].Id, "household goods and bonds persisted");
@@ -205,8 +205,8 @@ static class SocietyChecks
         buyer.Position = new Cell(19, 15).Center;
         buyer.Mind.Sociability = 1;
         buyer.Fatigue = 0;
-        interrupted.Player.Position = buyer.Position;
-        interrupted.TransferFunds(interrupted.Player, buyer, 8);
+        interrupted.Founder.Position = buyer.Position;
+        interrupted.TransferFunds(interrupted.Founder, buyer, 8);
         interrupted.Tick(.1f);
         Check(buyer.Intent != null && interrupted.Locked.Contains(stall), "reserve counter");
         interrupted.Policy.Mode = Control.Managed;
@@ -223,18 +223,18 @@ static class SocietyChecks
         projects.Chests[store].Add("chair", 1);
         projects.Chests[store].Add("bed", 1);
         projects.Chests[store].Add("berry", 10);
-        projects.Gather(projects.Player, new(24, 18));
-        projects.Player.Position = new(22.9f, 17.9f);
+        projects.Gather(projects.Founder, new(24, 18));
+        projects.Founder.Position = new(22.9f, 17.9f);
         for (int x = 21; x <= 24; x++) for (int y = 16; y <= 19; y++)
             {
                 Cell c = new(x, y);
                 if (c == store) continue;
                 if (x == 21 || x == 24 || y == 16 || y == 19) Put(projects, c, c == new Cell(23, 16) ? "door" : "wall");
             }
-        projects.Player.Position = center.Center;
+        projects.Founder.Position = center.Center;
         Put(projects, new(22, 18), "bed");
         var guest = projects.Visit()!; guest.Stats.Faction = "Free Marches"; guest.Position = center.Center;
-        Check(projects.Invite(guest), "invite proposer");
+        Check(projects.Invite(projects.Founder, guest), "invite proposer");
         RunFor(projects, 75);
         Check(projects.Petitions.Count == 1 && !projects.Plans.Any(), "proposal awaits consent");
         var permitted = World.Load(data, projects.Save());
@@ -242,9 +242,9 @@ static class SocietyChecks
         permitted.Petitions.Clear();
         var proposer = permitted.Residents.Single();
         proposer.Mind.NextProject = 0;
-        permitted.Player.Position = first.Site.Center;
-        Check(permitted.GrantTo(first.Site, proposer.Id, Permit.Modify), "explicit decoration right");
-        permitted.Player.Position = center.Center;
+        permitted.Founder.Position = first.Site.Center;
+        Check(permitted.GrantTo(permitted.Founder, first.Site, proposer.Id, Permit.Modify), "explicit decoration right");
+        permitted.Founder.Position = center.Center;
         RunFor(permitted, 10);
         Check(permitted.At(first.Site) == "chair" && permitted.Petitions.Count == 0, "permitted furnishing");
         var request = projects.Petitions.Single();

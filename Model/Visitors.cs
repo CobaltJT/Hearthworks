@@ -39,9 +39,9 @@ public partial class World
         Announce($"{s.Name} / {s.Faction} visiting   [V]");
         return w;
     }
-    public bool Invite(Worker w)
+    public bool Invite(Actor actor, Worker w)
     {
-        if (!Visitors.Contains(w) || !Player.Near(Cell.At(w.Position)) || Elapsed < w.Stats.RetryInvite || Elapsed >= w.Stats.LeaveAt) return false;
+        if (!IsControlled(actor) || !Visitors.Contains(w) || !actor.Near(Cell.At(w.Position)) || Elapsed < w.Stats.RetryInvite || Elapsed >= w.Stats.LeaveAt) return false;
         EvaluateTown();
         var offer = Assess(w, false, true);
         w.Stats.RetryInvite = Elapsed + Data.Culture.Cooldown;
@@ -70,13 +70,13 @@ public partial class World
         else
         {
             Visitors.Remove(w);
-            if (!developer && (w.Stats.LastRest > 0 || w.Stats.Bonds.ContainsKey(Guid.Empty))) Adjust(w.Stats.Faction, 1, "Public hospitality", w);
+            if (!developer && (w.Stats.LastRest > 0 || controlledActors.Any(a => w.Stats.Bonds.ContainsKey(a.Id)))) Adjust(w.Stats.Faction, 1, "Public hospitality", w);
         }
         w.Bed = w.Mind.Workplace = null;
         Grants.RemoveAll(g => g.Holder == w.Id);
         foreach (var c in Owners.Where(p => p.Value == w.Id).Select(p => p.Key).ToArray()) Owners.Remove(c);
         Petitions.RemoveAll(p => p.Sponsor == w.Id && !p.Approved);
-        foreach (var p in Petitions.Where(p => p.Sponsor == w.Id)) p.Sponsor = Guid.Empty;
+        foreach (var p in Petitions.Where(p => p.Sponsor == w.Id)) p.Sponsor = TownId;
         foreach (var bag in new[] { w.Bag, w.Effects })
             foreach (var (id, count) in bag.Items.ToArray()) bag.Transfer(LostAndFound, id, count);
         foreach (var id in w.Stats.Equipped.Values) LostAndFound.Add(id, 1);

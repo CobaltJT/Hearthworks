@@ -22,52 +22,52 @@ public partial class World
     public float BuildSeconds(string id) => Data.Items[id].BuildSeconds;
     Blueprint NewPlan(string id) => new(id, BuildCost(id));
 
-    public bool CanPlan(Cell c, string id)
+    public bool CanPlan(Actor actor, Cell c, string id)
     {
-        if (!Inside(c) || !May(Player, c, Permit.Modify) || Ground(c) == "water" || Fields.ContainsKey(c) ||
+        if (!IsControlled(actor) || !Inside(c) || !May(actor, c, Permit.Modify) || Ground(c) == "water" || Fields.ContainsKey(c) ||
             Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) || item.Layer == null ||
             (item.Layer == "floor" ? Floors.Contains(c) || Natural(c) : At(c) != null)) return false;
         return !Plans.ContainsKey(c);
     }
-    public bool Plan(Cell c, string id) => CanPlan(c, id) && Plans.TryAdd(c, NewPlan(id));
+    public bool Plan(Actor actor, Cell c, string id) => CanPlan(actor, c, id) && Plans.TryAdd(c, NewPlan(id));
 
     // Material delivery for legacy/manual clients; the founder no longer needs
     // this extra step before starting construction.
-    public bool Supply(Cell c)
+    public bool Supply(Actor actor, Cell c)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || !Plans.TryGetValue(c, out var p) || !May(Player, c, Permit.Modify)) return false;
+        if (!IsControlled(actor) || !actor.Near(c) || Locked.Contains(c) || !Plans.TryGetValue(c, out var p) || !May(actor, c, Permit.Modify)) return false;
         bool supplied = false;
         foreach (var (id, missing) in p.Missing.ToArray())
         {
-            int amount = System.Math.Min(missing, Player.Bag[id]);
-            if (amount > 0) supplied |= Player.Bag.Transfer(p.Materials, id, amount);
+            int amount = System.Math.Min(missing, actor.Bag[id]);
+            if (amount > 0) supplied |= actor.Bag.Transfer(p.Materials, id, amount);
         }
         return supplied;
     }
-    public bool Unplan(Cell c)
+    public bool Unplan(Actor actor, Cell c)
     {
-        if (Locked.Contains(c) || !Plans.TryGetValue(c, out var p) || !May(Player, c, Permit.Modify)) return false;
+        if (!IsControlled(actor) || Locked.Contains(c) || !Plans.TryGetValue(c, out var p) || !May(actor, c, Permit.Modify)) return false;
         if (p.Materials.Items.Count > 0)
         {
-            if (!Player.Near(c) || Player.Bag.Free < p.Materials.Items.Values.Sum()) return false;
-            foreach (var (id, count) in p.Materials.Items.ToArray()) p.Materials.Transfer(Player.Bag, id, count);
+            if (!actor.Near(c) || actor.Bag.Free < p.Materials.Items.Values.Sum()) return false;
+            foreach (var (id, count) in p.Materials.Items.ToArray()) p.Materials.Transfer(actor.Bag, id, count);
         }
         ResolveProject(c, null);
         return Plans.Remove(c);
     }
 
     bool BuildAvailable(Actor a, Cell c, Blueprint p) =>
-        a.Near(c) && (a != Player || May(a, c, Permit.Modify)) &&
+        a.Near(c) && (!IsControlled(a) || May(a, c, Permit.Modify)) &&
         Plans.TryGetValue(c, out var current) && current == p && FreeSite(c, p.Item) &&
         p.Missing.All(m => a.Bag[m.Key] >= m.Value);
 
-    public bool CanStartBuild(Cell c) => !Uses.ContainsKey(Player) && Current == null && !Locked.Contains(c) &&
-        Plans.TryGetValue(c, out var p) && BuildAvailable(Player, c, p);
+    public bool CanStartBuild(Actor actor, Cell c) => IsControlled(actor) && !Uses.ContainsKey(actor) && CraftFor(actor) == null && !Locked.Contains(c) &&
+        Plans.TryGetValue(c, out var p) && BuildAvailable(actor, c, p);
 
     Interaction BuildAction(Actor a, Cell c, Blueprint p) => new("Build " + p.Item,
         BuildSeconds(p.Item) / Speed(a, Role.Build), () => BuildAvailable(a, c, p), () => Complete(a, c));
-    public bool StartBuild(Cell c) =>
-        CanStartBuild(c) && Begin(Player, c, "Build " + Plans[c].Item);
+    public bool StartBuild(Actor actor, Cell c) =>
+        CanStartBuild(actor, c) && Begin(actor, c, "Build " + Plans[c].Item);
 
     public bool Complete(Actor a, Cell c)
     {

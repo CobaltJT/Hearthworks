@@ -6,7 +6,6 @@ namespace Hearth;
 
 public partial class Worker
 {
-    public Guid Id = Guid.NewGuid();
     public string Reason = "Available", Failure = "";
     public Cell? Personal;
     public string Activity = "";

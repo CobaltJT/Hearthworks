@@ -155,7 +155,7 @@ func run():
                 click(995, 285)
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
-        if snapshot.Version != 4 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
+        if snapshot.Version != 5 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
             return fail("Job offer and council mode")
         key(KEY_F9)
         print("PASS society pages, employment offer and council policy")

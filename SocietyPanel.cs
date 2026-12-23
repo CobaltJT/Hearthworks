@@ -11,7 +11,7 @@ public partial class Main
     bool meals;
     Cell? commission;
     string Merchandise => InventoryItems.ElementAt(goods % InventoryItems.Length).Key;
-    string Who(Guid id) => id == World.TownId ? "Town" : id == Guid.Empty ? "Founder" :
+    string Who(Guid id) => id == World.TownId ? "Town" : world.ControlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ??
         world.Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Former member";
     void Action(bool ok, string error = "Check access, distance or reservations") => Say(ok ? "Done" : error);
     void Pair(int y, string left, Action a, string right, Action b)
@@ -70,7 +70,7 @@ public partial class Main
                 Note(420, $"Bought {balance.Bought}    Sold {balance.Sold}");
                 Note(466, $"All grants {world.Money.Issued}   ·   Retired 0");
                 Note(496, "Available public funds   " + world.AvailableFunds);
-                if (id != Guid.Empty) Row(535, "Give 5 from founder", () => Action(world.TransferFunds(world.Player, id == World.TownId ? null : list[index - 2], 5)));
+                if (id != Guid.Empty) Row(535, "Give 5 from founder", () => Action(world.TransferFunds(LocalActor, id == World.TownId ? null : list[index - 2], 5)));
                 Note(615, "Recipients must be nearby to receive gifts.");
                 break;
             case "Journal":
@@ -125,7 +125,7 @@ public partial class Main
         Row(365, "Offer    " + careers[profession] + "   >", () => profession = (profession + 1) % careers.Length);
         Pair(412, "Seats   " + slots, () => slots = slots % 8 + 1, "Pay per job   " + pay, () => offerPay = (pay + 1) % 11);
         Row(459, "Meal benefit   " + meals, () => meals = !meals, meals);
-        Pair(510, "Publish", () => Action(world.Offer(site, careers[profession], slots, pay, meals)), "Close", () => Action(world.Offer(site, "Laborer", 0, 0, false)));
+        Pair(510, "Publish", () => Action(world.Offer(LocalActor, site, careers[profession], slots, pay, meals)), "Close", () => Action(world.Offer(LocalActor, site, "Laborer", 0, 0, false)));
         if (world.Openings.TryGetValue(site, out var job))
         {
             Note(590, $"{job.Career}    {job.Seats} posts    {job.Wage} crowns");
@@ -152,7 +152,7 @@ public partial class Main
             var current = world.Grants.FirstOrDefault(g => g.Site == site[0] && g.Holder == w.Id)?.Rights ?? Permit.None;
             Row(480 + (bit == Permit.Use ? 0 : bit == Permit.Modify ? 50 : 100), bit + "   " + current.HasFlag(bit), () =>
             {
-                Action(site.All(cell => world.GrantTo(cell, w.Id, current ^ bit)));
+                Action(site.All(cell => world.GrantTo(LocalActor, cell, w.Id, current ^ bit)));
             }, current.HasFlag(bit));
         }
         Note(660, "Grants add rights to normal access.");
@@ -168,28 +168,28 @@ public partial class Main
         Row(315, "Chest   " + XY(c) + "   ·   " + world.Owner(c), () => Locate(c));
         if (!world.Shops.TryGetValue(c, out var shop))
         {
-            Row(375, "Convert shared chest to town stall", () => Action(world.Market(c, true)));
+            Row(375, "Convert shared chest to town stall", () => Action(world.Market(LocalActor, c, true)));
             Note(452, "Stock before opening, or sell to it.");
             Note(483, "Stall stock leaves the public inventory.");
             return;
         }
         ItemPicker(368);
-        Note(435, $"At stall {world.Chests[c][id]}   Pack {Bag[id]}   Funds {world.Wallet(world.Player).Balance}");
+        Note(435, $"At stall {world.Chests[c][id]}   Pack {Bag[id]}   Funds {world.Wallet(LocalActor).Balance}");
         Pair(457, "Ask    " + ask, () => ask = (ask + 1) % 16, "Bid    " + bid, () => bid = (bid + 1) % 16);
-        Row(506, "Set prices   ·   zero disables", () => Action(bid <= ask || ask == 0 ? world.Price(c, id, ask) && world.Price(c, id, bid, true) : false, "Check prices and access"));
-        Pair(555, "Buy    " + shop.Prices.GetValueOrDefault(id), () => { if (!world.Trade(world.Player, c, id, true)) Say(world.TradeError); },
-            "Sell    " + shop.Requests.GetValueOrDefault(id), () => { if (!world.Trade(world.Player, c, id, false)) Say(world.TradeError); });
+        Row(506, "Set prices   ·   zero disables", () => Action(bid <= ask || ask == 0 ? world.Price(LocalActor, c, id, ask) && world.Price(LocalActor, c, id, bid, true) : false, "Check prices and access"));
+        Pair(555, "Buy    " + shop.Prices.GetValueOrDefault(id), () => { if (!world.Trade(LocalActor, c, id, true)) Say(world.TradeError); },
+            "Sell    " + shop.Requests.GetValueOrDefault(id), () => { if (!world.Trade(LocalActor, c, id, false)) Say(world.TradeError); });
         Note(625, $"Town funds {world.AvailableFunds}    Missed {shop.Missed}");
-        Row(655, "Close and return stock to town", () => Action(world.Market(c, false)));
+        Row(655, "Close and return stock to town", () => Action(world.Market(LocalActor, c, false)));
         Note(735, "Trade and set prices beside the chest.");
     }
     void Visit(Worker w)
     {
-        var bond = world.Player.Stats.Bonds.GetValueOrDefault(w.Id);
+        var bond = LocalActor.Stats.Bonds.GetValueOrDefault(w.Id);
         Note(380, $"Familiar {bond?.Familiarity ?? 0}   Like {bond?.Affinity ?? 0}   Trust {bond?.Trust ?? 0}");
-        Row(408, "Talk nearby", () => Action(world.Meet(world.Player, w), "Move closer or wait four seconds"));
+        Row(408, "Talk nearby", () => Action(world.Meet(LocalActor, w), "Move closer or wait four seconds"));
         ItemPicker(460);
-        Row(515, "Give one " + NameOf(Merchandise), () => Action(world.Meet(world.Player, w, Merchandise), "Check distance, stock and cooldown"));
+        Row(515, "Give one " + NameOf(Merchandise), () => Action(world.Meet(LocalActor, w, Merchandise), "Check distance, stock and cooldown"));
         Note(590, "Strongest connections");
         int y = 624;
         foreach (var (id, b) in w.Stats.Bonds.OrderByDescending(pair => pair.Value.Affinity).Take(5))
@@ -201,7 +201,7 @@ public partial class Main
     {
         Row(310, "Choose tile for public " + NameOf(selected), () => { commission = null; choosingSite = true; });
         Note(375, commission is Cell target ? "Site   " + XY(target) : "Select a part with B, then a map tile.");
-        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(c, selected), "Check proximity, budget and supply"));
+        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected), "Check proximity, budget and supply"));
         if (world.Petitions.Count == 0) { Note(485, "No requests yet"); return; }
         Browse(world.Petitions.Count, "Project");
         var p = world.Petitions[index];

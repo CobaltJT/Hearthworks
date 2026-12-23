@@ -19,11 +19,11 @@ static class Benchmark
             if (active)
             {
                 var counter = new Cell(22, 19);
-                w.Market(counter, true);
+                w.Market(w.Founder, counter, true);
                 w.Chests[counter].Add("bread", 80);
-                w.Price(counter, "bread", 1);
-                w.Offer(new(21, 18), "Carpenter", 3, 2, true);
-                foreach (var worker in w.Residents.Take(40)) w.TransferFunds(w.Player, worker, 2);
+                w.Price(w.Founder, counter, "bread", 1);
+                w.Offer(w.Founder, new(21, 18), "Carpenter", 3, 2, true);
+                foreach (var worker in w.Residents.Take(40)) w.TransferFunds(w.Founder, worker, 2);
             }
             for (int i = 0; i < 30; i++) w.Tick(1f / 30);
             if (active) foreach (var worker in w.Residents)

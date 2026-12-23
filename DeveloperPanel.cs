@@ -43,7 +43,7 @@ public partial class Main
     void SyncWorld()
     {
         world = lab!.State; ResetView(); paused = true; remaining = 0; credit = period = achieved = completed = 0;
-        focus = Cell.At(world.Player.Position); preview = typing = false; rateIndex = 0;
+        focus = Cell.At(LocalActor.Position); preview = typing = false; rateIndex = 0;
         feedback = lab.Setup.Scenario + "   /   paused";
     }
     void DevCommand(string command)

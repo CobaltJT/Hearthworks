@@ -125,7 +125,7 @@ static class Runner
                         test?.Run(lab, ticks, assertions);
                         var w = lab.State;
                         if (invite && ticks % 30 == 0) foreach (var v in w.Visitors.ToArray())
-                                if (v.Stats.RetryInvite == 0 && w.Player.Near(Cell.At(v.Position))) w.Invite(v);
+                                if (v.Stats.RetryInvite == 0 && w.Founder.Near(Cell.At(v.Position))) w.Invite(w.Founder, v);
                         if (check > 0 && ticks % check == 0) w.Audit();
                         if (ticks % 30 == 0)
                         {

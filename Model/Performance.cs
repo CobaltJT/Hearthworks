@@ -34,15 +34,15 @@ public partial class World
         var world = Generate(data, 231);
         foreach (var c in new[] { new Cell(21, 16), new Cell(23, 16), new Cell(22, 19) })
         {
-            world.Player.Bag.Add("chest", 1);
-            world.Place(c, "chest");
+            world.Founder.Bag.Add("chest", 1);
+            world.Place(world.Founder, c, "chest");
             world.Chests[c].Add("wood", 10);
         }
         Cell bench = new(21, 18);
-        world.Player.Bag.Add("bench", 1); world.Place(bench, "bench");
-        world.Configure(bench, data.Recipes[1], 50, true, true);
+        world.Founder.Bag.Add("bench", 1); world.Place(world.Founder, bench, "bench");
+        world.Configure(world.Founder, bench, data.Recipes[1], 50, true, true);
         world.Groves.Add(new(new(0, 0), new(Width - 1, Height - 1), "all"));
-        for (int i = 0; i < population; i++) world.Residents.Add(new(world.Player.Position));
+        for (int i = 0; i < population; i++) world.Residents.Add(new(world.Founder.Position));
         return world;
     }
     public void RebuildRooms() => Changed();

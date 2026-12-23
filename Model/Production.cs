@@ -18,9 +18,9 @@ public partial class World
 {
     public Dictionary<Cell, Order> Orders = new();
     public int Stock(string id) => Chests.Where(pair => Shared(pair.Key)).Sum(pair => pair.Value[id]);
-    public bool Configure(Cell site, Recipe recipe, int amount, bool maintain, bool auto = false, bool demand = false)
+    public bool Configure(Actor actor, Cell site, Recipe recipe, int amount, bool maintain, bool auto = false, bool demand = false)
     {
-        if (!May(Player, site, Permit.Modify) || !Player.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
+        if (!IsControlled(actor) || !May(actor, site, Permit.Modify) || !actor.Near(site) || Locked.Contains(site) || recipe.Station == null || At(site) != recipe.Station || amount < 0) return false;
         if (amount == 0) Orders.Remove(site);
         else Orders[site] = new(recipe, amount, maintain || demand, auto) { ByDemand = demand };
         return true;
@@ -54,7 +54,7 @@ public partial class World
         {
             if (!Ready(site, r)) return $"Need level {r.Level} {r.Tool}";
             if (!path.Add(r.Product)) return "Cycle " + r.Product;
-            if (Locked.Contains(site) || Current?.Station == site) return "In use";
+            if (Locked.Contains(site)) return "In use";
             if (plan.ContainsKey(site)) return "Station queued";
             var s = Stations[site];
             if (s.Output.Free < r.Output.Values.Sum() || r.Output.Any(x => Chests.Keys.Where(Shared).Sum(c => Math.Max(0, RoomFor(c, x.Key))) < x.Value))

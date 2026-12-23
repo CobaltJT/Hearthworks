@@ -7,9 +7,9 @@ public partial class Main
 {
     float? WorkProgress()
     {
-        if (world.Uses.TryGetValue(world.Player, out var use) && use.Action.Duration > 0)
+        if (world.Uses.TryGetValue(LocalActor, out var use) && use.Action.Duration > 0)
             return Mathf.Clamp(1 - use.Left / use.Action.Duration, 0, 1);
-        if (world.Current is { Duration: > 0 } craft)
+        if (world.CraftFor(LocalActor) is { Duration: > 0 } craft)
             return Mathf.Clamp(1 - craft.Remaining / craft.Duration, 0, 1);
         return null;
     }
@@ -178,7 +178,7 @@ public partial class Main
         {
             foreach (var person in world.Residents.Select(a => (Actor: (Actor)a, Role: 0))
                 .Concat(world.Visitors.Select(a => (Actor: (Actor)a, Role: 1)))
-                .Append((Actor: world.Player, Role: 2)).OrderBy(x => ActorScreen(x.Actor).Y))
+                .Append((Actor: LocalActor, Role: 2)).OrderBy(x => ActorScreen(x.Actor).Y))
                 PreviewPerson(ActorScreen(person.Actor), person.Actor, person.Role);
         }
         else
@@ -188,7 +188,7 @@ public partial class Main
             Person(new(464, 400), "ffb649");
         }
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
-        if (WorkProgress() is float progress) WorkRing(Origin + Screen(world.Player.Position), progress);
+        if (WorkProgress() is float progress) WorkRing(Origin + Screen(LocalActor.Position), progress);
         if (debug || tab == "Manage" && section is "Land" or "Groves" or "Gardens")
         {
             void Outline(Cell a, Cell b, string color)
@@ -232,7 +232,7 @@ public partial class Main
         if (!artCapturing && Mouse.X < 928)
         {
             var p = Pos(Target);
-            var col = tab != "Build" ? "fff3cd" : (world.CanPlan(Target, selected) ? "96e6ff" : "ff6c5e");
+            var col = tab != "Build" ? "fff3cd" : (world.CanPlan(LocalActor, Target, selected) ? "96e6ff" : "ff6c5e");
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col + "44"));
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col), false, 3);
             if (tab == "Build") TextAt(p.X - 17, p.Y + 5, NameOf(selected)[..3], 14, "182729");

@@ -94,12 +94,12 @@ static class Cases
             var w=lab.State;
             if(t==0){
                 lab.Execute("move player 31 30");
-                int coins=w.Wallet(w.Player).Balance;
-                Expect(a,"invalid trade",false,w.Trade(w.Player,new(31,29),"stone",true));
-                Expect(a,"balance unchanged",coins,w.Wallet(w.Player).Balance);
-                Expect(a,"purchase",true,w.Trade(w.Player,new(31,29),"bread",true));
-                Expect(a,"price",coins-2,w.Wallet(w.Player).Balance);
-                Expect(a,"purchase delivered",1,w.Player.Bag["bread"]);
+                int coins=w.Wallet(w.Founder).Balance;
+                Expect(a,"invalid trade",false,w.Trade(w.Founder,new(31,29),"stone",true));
+                Expect(a,"balance unchanged",coins,w.Wallet(w.Founder).Balance);
+                Expect(a,"purchase",true,w.Trade(w.Founder,new(31,29),"bread",true));
+                Expect(a,"price",coins-2,w.Wallet(w.Founder).Balance);
+                Expect(a,"purchase delivered",1,w.Founder.Bag["bread"]);
             }
             if(t==3600)Expect(a,"wage paid",true,lab.Trace.Counts.GetValueOrDefault("payment/Wage")>0);
         }),
@@ -125,7 +125,7 @@ static class Cases
                 Reject(lab,"move r0 0 0");
                 Reject(lab,"money town -999999");
                 Execute(lab,"clear player","remove r0","restore one");
-                Expect(a,"goods restored",3,lab.State.Player.Bag["wood"]);
+                Expect(a,"goods restored",3,lab.State.Founder.Bag["wood"]);
                 Expect(a,"skill restored",5f,lab.State.Residents[0].Stats.Skills[(int)Role.Farm]);
             }
             if(t==300){

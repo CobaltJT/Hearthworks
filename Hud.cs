@@ -12,8 +12,8 @@ public partial class Main
     const string Gold = "efbb71", Muted = "a5c1b6";
     string Prompt()
     {
-        if (world.Uses.TryGetValue(world.Player, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
-        if (world.Current != null) return $"Crafting   {world.Current.Remaining:0.0}s   ·   {batches} queued";
+        if (world.Uses.TryGetValue(LocalActor, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
+        if (world.CraftFor(LocalActor) is Craft craft) return $"Crafting   {craft.Remaining:0.0}s   ·   {batches} queued";
         if (notice > 0) return message;
         if (!(tab == "Manage" && section is "Land" or "Gardens" && paint != "") && KeyboardFocus() is InteractionFocus focus)
         {
@@ -33,11 +33,11 @@ public partial class Main
         if (world.Natural(Target)) return "Gather " + world.At(Target) + "   ·   Tool " + (world.Data.Resources[world.At(Target)!].Tool ?? "optional");
         var id = world.At(Target);
         if (world.IsStation(id)) return "Click for orders   ·   C to craft nearby";
-        if (id != null && !world.Player.Near(Target)) return "Walk closer with WASD";
+        if (id != null && !LocalActor.Near(Target)) return "Walk closer with WASD";
         return id switch
         {
             "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
-            "chair" or "seat" or "door" or "bed" => world.Actions(world.Player, Target).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
+            "chair" or "seat" or "door" or "bed" => world.Actions(LocalActor, Target).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
             "chest" => "Click to open storage",
             _ => "WASD walk   Shift run   E interact   I actions   P plans"
         };
@@ -50,7 +50,7 @@ public partial class Main
         TextAt(35, 44, "HEARTHWORKS", 19, Gold);
         TextAt(35, 65, $"{world.Residents.Count} settlers    /    {world.Beds.Count} beds    /    {world.Rooms.Count} rooms", 14);
         Box(18, 84, 259, 52, "16292aec");
-        float nutrition = world.Player.Nutrition;
+        float nutrition = LocalActor.Nutrition;
         string foodColor = nutrition <= 0 ? "ef715b" : nutrition < 10 ? "ffba67" : "9fce95";
         TextAt(35, 105, $"Food {nutrition:0}%{(nutrition <= 0 ? " • Starving" : nutrition < 10 ? " • Hungry" : "")}", 14, foodColor);
         Box(35, 114, 139, 9, "263c3a");
@@ -58,7 +58,7 @@ public partial class Main
         Button(181, 91, 82, "Eat", () =>
         {
             var food = World.Foods.FirstOrDefault(id => Bag[id] > 0);
-            if (food == null || !world.BeginEat(food)) Say("No food in pack or already busy");
+            if (food == null || !world.BeginEat(LocalActor, food)) Say("No food in pack or already busy");
         }, World.Foods.Any(id => Bag[id] > 0), 35);
         Box(18, 738, 570, 44, "16292aec");
         TextAt(34, 766, Prompt());
@@ -85,7 +85,7 @@ public partial class Main
         {
             int x = 950 + i % 2 * 161, y = 69 + i / 2 * 26;
             if (World.Foods.Contains(id) && Bag[id] > 0)
-                Button(x, y - 17, 151, $"{item.Name} ×{Bag[id]} · Eat", () => { if (!world.BeginEat(id)) Say("Already busy or missing food"); }, height: 23);
+                Button(x, y - 17, 151, $"{item.Name} ×{Bag[id]} · Eat", () => { if (!world.BeginEat(LocalActor, id)) Say("Already busy or missing food"); }, height: 23);
             else
             {
                 TextAt(x, y, item.Name, 15, Bag[id] > 0 ? "fff3d3" : Muted);
@@ -142,16 +142,16 @@ public partial class Main
     int actionPage;
     void ActionList()
     {
-        var ops = world.Actions(world.Player, context).ToArray();
+        var ops = world.Actions(LocalActor, context).ToArray();
         var pages = Math.Max(1, (ops.Length + 8) / 9);
         actionPage %= pages;
         int y = 300;
         foreach (var op in ops.Skip(actionPage * 9).Take(9))
         {
-            bool available = world.CanUse(world.Player, context, op) && !world.Locked.Contains(context);
+            bool available = world.CanUse(LocalActor, context, op) && !world.Locked.Contains(context);
             Button(950, y, 311, $"{op.Name}   {op.Duration:0.#}s", () =>
             {
-                if (!world.Begin(world.Player, context, op.Name)) Say("Busy or missing requirements");
+                if (!world.Begin(LocalActor, context, op.Name)) Say("Busy or missing requirements");
             }, available);
             y += 44;
         }
@@ -170,13 +170,13 @@ public partial class Main
             void MoveStack(bool deposit)
             {
                 int count = KeyDown(Key.Shift) > 0 ? Math.Min(10, (deposit ? Bag : chest)[id]) : 1;
-                if (!world.Transfer(context, id, deposit, count)) Say("Check stock, reservations and space");
+                if (!world.Transfer(LocalActor, context, id, deposit, count)) Say("Check stock, reservations and space");
             }
             if (World.Foods.Contains(id) && chest[id] > 0)
-                Button(950, y, 122, $"{item.Name} {chest[id]} · Eat", () => { if (!world.Begin(world.Player, context, "Eat " + id)) Say("Unavailable or busy"); });
+                Button(950, y, 122, $"{item.Name} {chest[id]} · Eat", () => { if (!world.Begin(LocalActor, context, "Eat " + id)) Say("Unavailable or busy"); });
             else TextAt(950, y + 24, $"{item.Name}  {chest[id]}", 15);
             int limit = rules.Limits.GetValueOrDefault(id, 100);
-            Button(1075, y, 57, limit == 0 ? "Off" : limit.ToString(), () => { if (!world.SetLimit(context, id, limit switch { 100 => 0, 0 => 10, 10 => 30, _ => 100 })) Say("Storage reserved"); });
+            Button(1075, y, 57, limit == 0 ? "Off" : limit.ToString(), () => { if (!world.SetLimit(LocalActor, context, id, limit switch { 100 => 0, 0 => 10, 10 => 30, _ => 100 })) Say("Storage reserved"); });
             Button(1137, y, 64, "Store", () => MoveStack(true));
             Button(1206, y, 55, "Take", () => MoveStack(false));
             y += 46;
@@ -205,7 +205,7 @@ public partial class Main
         Button(1201, 515, 60, "+5", () => amount = Math.Min(999, amount + 5));
         void Set(int n)
         {
-            Say(world.Configure(context, products[productIndex], n, maintain, automatic, demand)
+            Say(world.Configure(LocalActor, context, products[productIndex], n, maintain, automatic, demand)
                 ? (n == 0 ? "Order cleared" : "Order scheduled") : "Wait until the worker returns");
         }
         Button(950, 575, 180, "Apply order", () => Set(amount), true);
@@ -217,7 +217,7 @@ public partial class Main
         var station = world.Stations[context];
         TextAt(950, 701, "In   " + Stacks(station.Input), 14);
         TextAt(950, 726, "Out   " + Stacks(station.Output), 14);
-        Button(950, 743, 311, "Recover one station stack", () => { if (!world.Unload(context)) Say("Station busy, empty or pack full"); });
+        Button(950, 743, 311, "Recover one station stack", () => { if (!world.Unload(LocalActor, context)) Say("Station busy, empty or pack full"); });
     }
     string Describe(Order o) => NameOf(o.Recipe.Product) + (o.Maintain ?
         $"   keep {world.Goal(o)}  ·  stored {world.Stock(o.Recipe.Product)}" : $"   make {o.Remaining} more");

@@ -42,7 +42,7 @@ public partial class World
                 p.Sown = Elapsed; p.PlantedBefore = true; break;
             case "Reap":
                 if (a.Bag.Free < crop.Harvest.Values.Sum()) return false;
-                foreach (var (id, n) in crop.Harvest) { a.Bag.Add(id, n); Log?.Add(Elapsed, "harvest", a as Worker, id, n); }
+                foreach (var (id, n) in crop.Harvest) { a.Bag.Add(id, n); Log?.Add(Elapsed, "harvest", a, id, n); }
                 p.Sown = null; break;
             default: return false;
         }

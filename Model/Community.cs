@@ -37,13 +37,13 @@ public partial class World
     public bool Shared(Cell c) => !Shops.ContainsKey(c) && !Unclaimed.Contains(c) && !Owners.ContainsKey(c);
     public bool Access(Actor a, Cell c) => May(a, c, Permit.Use);
     public string Owner(Cell c) => Unclaimed.Contains(c) ? "Unclaimed" : !Owners.TryGetValue(c, out var id) ? "Shared" :
-        id == Guid.Empty ? "Founder" : Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Private";
-    // The founder can administer town assignments even when a resident has private use.
-    public bool AssignOwner(Cell c, Guid? owner) => Player.Near(c) && ChangeTitle(c, owner);
+        controlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ?? Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Private";
+    // Manually controlled actors can administer town assignments even when a resident has private use.
+    public bool AssignOwner(Actor actor, Cell c, Guid? owner) => IsControlled(actor) && actor.Near(c) && ChangeTitle(c, owner);
     bool ChangeTitle(Cell c, Guid? owner)
     {
-        if (Shops.ContainsKey(c) || Locked.Contains(c) || Current?.Station == c || (!Chests.ContainsKey(c) && !Stations.ContainsKey(c))) return false;
-        if (owner != null && owner != Guid.Empty && !Residents.Any(w => w.Id == owner)) return false;
+        if (Shops.ContainsKey(c) || Locked.Contains(c) || (!Chests.ContainsKey(c) && !Stations.ContainsKey(c))) return false;
+        if (owner != null && !controlledActors.Any(a => a.Id == owner) && !Residents.Any(w => w.Id == owner)) return false;
         CloseOffice(c); Grants.RemoveAll(g => g.Site == c);
         Unclaimed.Remove(c);
         if (owner == null) Owners.Remove(c); else Owners[c] = owner.Value;
@@ -53,7 +53,7 @@ public partial class World
     {
         if (a.Stats.LeaveAt > 0) return false;
         if (Shops.ContainsKey(c) || !Access(a, c) || Chests[c][id] == 0) return false;
-        if (a == Player && Foods.Contains(id) || !Shared(c)) return true;
+        if (IsControlled(a) && Foods.Contains(id) || !Shared(c)) return true;
         if (Restricted.Contains(id) || Stock(id) <= Reserve.GetValueOrDefault(id)) return false;
         if (!Foods.Contains(id)) return true;
         bool benefit = a is Worker w && w.Mind.Workplace is Cell office && Openings.TryGetValue(office, out var job) && job.Meals;
@@ -72,7 +72,7 @@ public partial class World
     }
     bool UseGood(Actor a, string id, Cell c)
     {
-        Log?.Add(Elapsed, "consumed", a as Worker, id);
+        Log?.Add(Elapsed, "consumed", a, id);
         Consumed[id] = Consumed.GetValueOrDefault(id) + 1;
         if (id == "shirt") a.Stats.Clothing = 100;
         else if (id == "soap") a.Stats.Household = 100;

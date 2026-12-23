@@ -35,18 +35,18 @@ public static class Scenarios
                 {
                     Cell c = new(x, y); w.Objects.Remove(c); w.Landscape[c] = "water";
                 }
-        w.Player.Position = new Cell(Math.Min(22, config.Width / 2), Math.Min(17, config.Height / 2)).Center;
-        if (!w.Open(Cell.At(w.Player.Position))) throw new ArgumentException(spec.Id + " blocked player start");
+        w.Founder.Position = new Cell(Math.Min(22, config.Width / 2), Math.Min(17, config.Height / 2)).Center;
+        if (!w.Open(Cell.At(w.Founder.Position))) throw new ArgumentException(spec.Id + " blocked player start");
         if (spec.Id == "lab") { Cell pantry = new(0, 0); w.Objects[pantry] = "chest"; w.Chests[pantry] = new(100); w.Chests[pantry].Add("bread", 12); w.Policies[pantry] = new(); }
         if (spec.Id == "lab")
             foreach (var item in data.Items.Where(p => p.Value.Layer != null))
                 foreach (var (material, count) in w.BuildCost(item.Key))
-                    w.Player.Bag.Add(material, 4 * count);
+                    w.Founder.Bag.Add(material, 4 * count);
         void Place(string name, int x, int y) => w.Stamp(Layout.Create(name), new(x, y));
         bool stress = spec.Id == "stress", crisis = spec.Id == "crisis";
         if (spec.Id is not ("empty" or "lab"))
         {
-            w.Player.Position = new Cell(20, 27).Center;
+            w.Founder.Position = new Cell(20, 27).Center;
             if (stress) Place("dorm", 1, 0);
             else
             {
@@ -101,7 +101,7 @@ public static class Scenarios
             if (crisis) actor.Hunger = 96;
             if (spec.Id == "economic")
             {
-                w.TransferFunds(w.Player, actor, i + 1);
+                w.TransferFunds(w.Founder, actor, i + 1);
                 if (i == 0) { w.Owners[new(12, 29)] = actor.Id; w.Grants.Add(new(new(12, 29), Guid.Empty, Permit.Use)); }
             }
             if (w.Openings.Count > 0 && (spec.Id == "mixed" ? i == 2 : i < 2)) w.Hire(actor, w.Openings.Keys.First());
@@ -117,7 +117,7 @@ public partial class World
     internal Worker SpawnLocal(string key, string race, Cell? bed)
     {
         if (!Data.Factions.ContainsKey(key) || !Data.Races.ContainsKey(race)) throw new ArgumentException("Unknown faction or race");
-        var w = Guest(Cell.At(Player.Position), serial++);
+        var w = Guest(Cell.At(Founder.Position), serial++);
         w.Stats.Race = race; w.Stats.Faction = w.Stats.Origin = key; w.Bed = bed;
         Initialize(w, serial); Residents.Add(w); return w;
     }

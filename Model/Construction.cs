@@ -34,8 +34,8 @@ public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
         if (Remaining > 0) return false;
         if (world.Log != null)
         {
-            foreach (var p in recipe.Input) world.Log.Add(world.Elapsed, "input", actor as Worker, p.Key, p.Value);
-            foreach (var p in recipe.Output) world.Log.Add(world.Elapsed, "produced", actor as Worker, p.Key, p.Value);
+            foreach (var p in recipe.Input) world.Log.Add(world.Elapsed, "input", actor, p.Key, p.Value);
+            foreach (var p in recipe.Output) world.Log.Add(world.Elapsed, "produced", actor, p.Key, p.Value);
         }
         world.Train(actor, Role.Craft);
         foreach (var (id, n) in recipe.Input) (buffer?.Input ?? actor.Bag).Remove(id, n);
@@ -49,17 +49,28 @@ public partial class World
     public Catalog Data { get; }
     public HashSet<Cell> Floors = new();
     public Dictionary<Cell, Inventory> Chests = new();
-    public Craft? Current;
-    public void Start(Recipe r, Cell? station)
+    readonly Dictionary<Actor, Craft> crafts = new();
+    public Craft? CraftFor(Actor actor) => crafts.GetValueOrDefault(actor);
+    public bool Start(Actor actor, Recipe r, Cell? station)
     {
         var job = new Craft(r, station);
-        if ((job.Station == null || Access(Player, job.Station.Value)) && !Uses.ContainsKey(Player) && Current == null && !(job.Station is Cell c && Locked.Contains(c)) && job.Valid(this, Player)) Current = job;
+        if (!IsControlled(actor) || !Data.Recipes.Contains(r) || Uses.ContainsKey(actor) || crafts.ContainsKey(actor) ||
+            (job.Station is Cell c && (Locked.Contains(c) || !Access(actor, c))) || !job.Valid(this, actor)) return false;
+        crafts.Add(actor, job);
+        if (job.Station is Cell site) Locked.Add(site);
+        return true;
+    }
+    public void CancelCraft(Actor actor)
+    {
+        if (crafts.Remove(actor, out var job) && job.Station is Cell site) Locked.Remove(site);
     }
     public void Tick(float dt)
     {
         using var sample = Metrics.Tick.Measure();
-        AdvanceHunger(Player, dt);
-        if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt * Player.WorkFactor))) Current = null;
+        foreach (var actor in controlledActors) AdvanceHunger(actor, dt);
+        foreach (var (actor, job) in crafts.ToArray())
+            if ((job.Station is Cell site && !Access(actor, site)) || !job.Valid(this, actor) ||
+                job.Advance(this, actor, dt * actor.WorkFactor)) CancelCraft(actor);
         foreach (var a in Uses.Keys.ToArray()) AdvanceUse(a, dt);
         Work(dt);
         Regenerate();
@@ -69,10 +80,10 @@ public partial class World
     public List<Worker> Residents = new();
     public HashSet<Cell> Locked = new();
     // Immediate placement is reserved for simulation fixtures; gameplay uses Plan/StartBuild.
-    internal bool CanPlace(Cell c, string id)
+    internal bool CanPlace(Actor actor, Cell c, string id)
     {
-        if (!Inside(c) || !Player.Near(c) || !May(Player, c, Permit.Modify) ||
-            !Data.Items.TryGetValue(id, out var item) || item.Layer == null || !BuildCost(id).All(p => Player.Bag[p.Key] >= p.Value) || Locked.Contains(c)) return false;
+        if (!IsControlled(actor) || !Inside(c) || !actor.Near(c) || !May(actor, c, Permit.Modify) ||
+            !Data.Items.TryGetValue(id, out var item) || item.Layer == null || !BuildCost(id).All(p => actor.Bag[p.Key] >= p.Value) || Locked.Contains(c)) return false;
         return !Plans.ContainsKey(c) && FreeSite(c, id);
     }
     bool FreeSite(Cell c, string id)
@@ -81,13 +92,13 @@ public partial class World
         var item = Data.Items[id];
         if (item.Layer == "floor") return !Floors.Contains(c) && !Natural(c);
         return item.Layer != null && At(c) == null && (item.Walkable ||
-            (!Touches(Player.Position, c) && !Residents.Concat(Visitors).Any(a => Touches(a.Position, c))));
+            !Occupied(c));
     }
-    internal bool Place(Cell c, string id)
+    internal bool Place(Actor actor, Cell c, string id)
     {
-        if (!CanPlace(c, id)) return false;
-        foreach (var (material, count) in BuildCost(id)) Player.Bag.Remove(material, count);
-        Train(Player, Role.Build); Install(c, id); return true;
+        if (!CanPlace(actor, c, id)) return false;
+        foreach (var (material, count) in BuildCost(id)) actor.Bag.Remove(material, count);
+        Train(actor, Role.Build); Install(c, id); return true;
     }
     void Install(Cell c, string id)
     {
@@ -99,17 +110,17 @@ public partial class World
         if (IsStation(id)) Stations[c] = new();
         Changed();
     }
-    public bool Remove(Cell c)
+    public bool Remove(Actor actor, Cell c)
     {
-        if (Shops.ContainsKey(c) || !May(Player, c, Permit.Modify) || Current?.Station == c) return false;
+        if (!IsControlled(actor) || Shops.ContainsKey(c) || !May(actor, c, Permit.Modify)) return false;
         if (Stations.TryGetValue(c, out var station) && !station.Empty) return false;
-        if (!Player.Near(c) || Locked.Contains(c) || Natural(c) ||
+        if (!actor.Near(c) || Locked.Contains(c) || Natural(c) ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
         var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
         if (id == null) return false;
         var recovered = BuildCost(id);
-        if (recovered.Values.Sum() > Player.Bag.Free) return false;
-        foreach (var (material, count) in recovered) Player.Bag.Add(material, count);
+        if (recovered.Values.Sum() > actor.Bag.Free) return false;
+        foreach (var (material, count) in recovered) actor.Bag.Add(material, count);
         if (!Objects.Remove(c)) Floors.Remove(c);
         CloseOffice(c); Grants.RemoveAll(g => g.Site == c);
         Owners.Remove(c); Unclaimed.Remove(c);

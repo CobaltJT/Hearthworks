@@ -20,7 +20,7 @@ public partial class World
     public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
     public IEnumerable<Interaction> Actions(Actor a, Cell c)
     {
-        if (a == Player && Plans.TryGetValue(c, out var plan))
+        if (IsControlled(a) && Plans.TryGetValue(c, out var plan))
         {
             yield return BuildAction(a, c, plan);
             yield break;
@@ -32,7 +32,7 @@ public partial class World
         if (a.Stats.LeaveAt > 0 && (!Shared(c) || !Policy.Facilities || id is not ("chair" or "seat"))) yield break;
         if (id != null && ExtraActions.TryGetValue(id, out var extras))
             foreach (var create in extras) yield return create(a, c);
-        bool Clear() => !Touches(Player.Position, c) && !Residents.Concat(Visitors).Any(r => Touches(r.Position, c));
+        bool Clear() => !Occupied(c);
         if (id == "door")
         {
             if (Closed.Contains(c)) yield return new("Open", 0, () => true, () => DoorState(c, false));
@@ -51,7 +51,7 @@ public partial class World
             foreach (var id2 in Foods.Concat(new[] { "shirt", "soap" }))
                 yield return new((Foods.Contains(id2) ? "Eat " : "Use ") + id2, Foods.Contains(id2) ? MealSeconds : 1, () => Allowed(a, c, id2), () => Consume(a, c, id2));
             foreach (var (item, n) in chest.Items)
-                yield return new("Take " + item, 0, () => a.Bag.Free > 0 && (a == Player || Allowed(a, c, item)), () => chest.Transfer(a.Bag, item, 1), false);
+                yield return new("Take " + item, 0, () => a.Bag.Free > 0 && (IsControlled(a) || Allowed(a, c, item)), () => chest.Transfer(a.Bag, item, 1), false);
             foreach (var (item, n) in a.Bag.Items)
                 yield return new("Store " + item, 0, () => RoomFor(c, item) > 0, () => a.Bag.Transfer(chest, item, 1), false);
         }
@@ -68,7 +68,7 @@ public partial class World
 
     public bool Begin(Actor a, Cell c, string name)
     {
-        if (a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || Current?.Station == c || (a == Player && Current != null)) return false;
+        if (!IsPresent(a) || a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || CraftFor(a) != null) return false;
         var op = Actions(a, c).FirstOrDefault(x => x.Name == name);
         if (op == null || !CanUse(a, c, op)) return false;
         Uses[a] = new(c, op);
@@ -76,11 +76,11 @@ public partial class World
         return AdvanceUse(a, 0);
     }
     public const float MealSeconds = 15;
-    public bool BeginEat(string id) => BeginPortableMeal(Player, Player.Bag, id);
+    public bool BeginEat(Actor actor, string id) => IsControlled(actor) && BeginPortableMeal(actor, actor.Bag, id);
     bool BeginPortableMeal(Actor a, Inventory inventory, string id)
     {
         if (!Foods.Contains(id) || inventory[id] < 1 || Uses.ContainsKey(a) ||
-            a == Player && Current != null || a is Worker { Intent: not null } ||
+            CraftFor(a) != null || a is Worker { Intent: not null } ||
             a is Worker { Step: not Step.Idle }) return false;
         var site = Cell.At(a.Position);
         var action = new Interaction("Eat " + id, MealSeconds, () => inventory[id] > 0,
@@ -90,6 +90,7 @@ public partial class World
     }
     public void Cancel(Actor a)
     {
+        CancelCraft(a);
         if (Uses.Remove(a, out var use) && use.Action.Exclusive) Locked.Remove(use.Site);
     }
     bool AdvanceUse(Actor a, float dt)
@@ -97,8 +98,8 @@ public partial class World
         var use = Uses[a];
         var op = use.Action;
         if (!CanUse(a, use.Site, op)) { Cancel(a); return false; }
-        // Hunger slows founder work, not meals, rest or ordinary usage.
-        float factor = a == Player && (op.Name == "Gather" || op.Name.StartsWith("Make ") || op.Name.StartsWith("Build ")) ? Player.WorkFactor : 1;
+        // Hunger slows manually controlled work, not meals, rest or ordinary usage.
+        float factor = IsControlled(a) && (op.Name == "Gather" || op.Name.StartsWith("Make ") || op.Name.StartsWith("Build ")) ? a.WorkFactor : 1;
         if ((use.Left -= dt * factor) > .00001f) return true;
         Cancel(a);
         if (!op.Finish()) return false;

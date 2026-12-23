@@ -56,8 +56,7 @@ public partial class World
     internal static Cell Offset(Cell anchor, Cell delta) => new(anchor.X + delta.X, anchor.Y + delta.Y);
     public bool FitsLayout(Layout layout, Cell anchor) => layout.Tiles().Select(t => Offset(anchor, t)).All(c =>
         Inside(c) && At(c) == null && !Floors.Contains(c) && !Plans.ContainsKey(c) && !Fields.ContainsKey(c) &&
-        !Locked.Contains(c) && Ground(c) != "water" && !Touches(Player.Position, c) &&
-        !Residents.Any(w => Touches(w.Position, c)) && !Visitors.Any(w => Touches(w.Position, c)));
+        !Locked.Contains(c) && Ground(c) != "water" && !Occupied(c));
 
     internal void Stamp(Layout layout, Cell anchor, string crop = "wheat")
     {

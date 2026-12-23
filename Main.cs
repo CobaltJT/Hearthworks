@@ -35,7 +35,7 @@ public partial class Main : Node2D
         facing = System.Numerics.Vector2.Zero;
     }
     const float Tile = 44;
-    V Origin => new V(464, 400) - Screen(world.Player.Position);
+    V Origin => new V(464, 400) - Screen(LocalActor.Position);
     static V Screen(System.Numerics.Vector2 v) => new(v.X * Tile, v.Y * Tile);
     V Pos(Cell c) => Origin + Screen(c.Center);
     V Mouse => GetLocalMousePosition();
@@ -55,10 +55,11 @@ public partial class Main : Node2D
     float notice;
     Recipe? queued;
     int batches;
-    Inventory Bag => world.Player.Bag;
+    Actor LocalActor => world.Founder;
+    Inventory Bag => LocalActor.Bag;
     string NameOf(string id) => world.Data.Items[id].Name;
-    Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && world.Player.Near(p.Key)
-        && world.Access(world.Player, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
+    Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && LocalActor.Near(p.Key)
+        && world.Access(LocalActor, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
     bool automatic, paused;
     int speed = 1, craftPage, buildPage, packPage, storePage, person;
@@ -83,7 +84,7 @@ public partial class Main : Node2D
     void Say(string s) { message = s; notice = 2; }
     void QueueCraft(Recipe r)
     {
-        if (world.Current != null) { Say("Finish the current batch first"); return; }
+        if (world.CraftFor(LocalActor) != null) { Say("Finish the current batch first"); return; }
         queued = r;
         batches = KeyDown(Key.Shift) > 0 ? 5 : 1;
     }
@@ -104,12 +105,12 @@ public partial class Main : Node2D
         notice -= dt;
         if (paused || typing) { QueueRedraw(); return; }
         var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
-        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player))
+        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(LocalActor))
         {
             facing = System.Numerics.Vector2.Normalize(dir);
-            world.Move(world.Player, facing * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * world.Player.MovementFactor * dt);
+            world.Move(LocalActor, facing * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * LocalActor.MovementFactor * dt);
         }
-        if (tab is "Chest" or "Orders" or "Actions" && !world.Player.Near(context)) tab = "Craft";
+        if (tab is "Chest" or "Orders" or "Actions" && !LocalActor.Near(context)) tab = "Craft";
         if (lab != null) RunLab(delta);
         else { ProcessBatch(); for (int i = 0; i < speed; i++) world.Tick(dt); }
         ClearMissingFollow();
@@ -121,10 +122,10 @@ public partial class Main : Node2D
     }
     void ProcessBatch()
     {
-        if (batches > 0 && queued != null && world.Current == null)
+        if (batches > 0 && queued != null && world.CraftFor(LocalActor) == null)
         {
-            world.Start(queued, Nearby(queued));
-            if (world.Current == null)
+            world.Start(LocalActor, queued, Nearby(queued));
+            if (world.CraftFor(LocalActor) == null)
             {
                 Say(queued.Station != null && Nearby(queued) == null ? "Check nearby station level and tools" : "Check materials and bag space");
                 batches = 0;
@@ -139,7 +140,7 @@ public partial class Main : Node2D
     readonly record struct InteractionFocus(Cell Cell, Worker? Person, System.Numerics.Vector2 Point);
     InteractionFocus? KeyboardFocus()
     {
-        var player = world.Player;
+        var player = LocalActor;
         var origin = Cell.At(player.Position);
         InteractionFocus? best = null;
         float bestScore = float.PositiveInfinity;
@@ -191,7 +192,7 @@ public partial class Main : Node2D
         if (world.Natural(c)) return "Gather " + id;
         if (world.IsStation(id)) return "Open " + NameOf(id!);
         if (id == "chest") return world.Unclaimed.Contains(c) ? "Claim storage" : "Open storage";
-        var action = world.Actions(world.Player, c).FirstOrDefault();
+        var action = world.Actions(LocalActor, c).FirstOrDefault();
         string name = id != null && world.Data.Items.TryGetValue(id, out var item) ? item.Name : id ?? "object";
         return action != null ? action.Name + " " + name : "Interact with " + name;
     }
@@ -214,20 +215,20 @@ public partial class Main : Node2D
         {
             var guest = world.Visitors.FirstOrDefault(w => (w.VisitSeat ?? Cell.At(w.Position)) == c);
             if (guest != null) { InteractPerson(guest); return; }
-            var resident = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c && world.Player.Near(c));
+            var resident = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c && LocalActor.Near(c));
             if (resident != null) { InteractPerson(resident); return; }
         }
-        if (!world.Player.Near(c)) { Say("Move closer"); return; }
+        if (!LocalActor.Near(c)) { Say("Move closer"); return; }
         if (world.Plans.TryGetValue(c, out var plan))
         {
-            if (world.Uses.TryGetValue(world.Player, out var building) && building.Site == c && building.Action.Name.StartsWith("Build ")) return;
-            if (!world.StartBuild(c)) Say("Check materials, clearance and reservations");
+            if (world.Uses.TryGetValue(LocalActor, out var building) && building.Site == c && building.Action.Name.StartsWith("Build ")) return;
+            if (!world.StartBuild(LocalActor, c)) Say("Check materials, clearance and reservations");
             return;
         }
         if (world.Shops.ContainsKey(c)) { Manage("Market"); index = Array.IndexOf(world.Chests.Keys.ToArray(), c); return; }
-        if (world.Unclaimed.Contains(c)) { world.AssignOwner(c, null); Say("Cache claimed for settlement"); }
-        if (!world.Access(world.Player, c)) { Say("Private · M / Works to reassign"); return; }
-        if (world.Fields.ContainsKey(c)) { if (!world.Begin(world.Player, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
+        if (world.Unclaimed.Contains(c)) { world.AssignOwner(LocalActor, c, null); Say("Cache claimed for settlement"); }
+        if (!world.Access(LocalActor, c)) { Say("Private · M / Works to reassign"); return; }
+        if (world.Fields.ContainsKey(c)) { if (!world.Begin(LocalActor, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
         switch (world.At(c))
         {
             case "oak":
@@ -235,15 +236,15 @@ public partial class Main : Node2D
             case "tree":
             case "rock":
             case "bush":
-                if (world.Uses.TryGetValue(world.Player, out var gathering) && gathering.Site == c && gathering.Action.Name == "Gather") break;
-                if (!world.Begin(world.Player, c, "Gather")) Say("Busy, reserved, bag full or missing tool");
+                if (world.Uses.TryGetValue(LocalActor, out var gathering) && gathering.Site == c && gathering.Action.Name == "Gather") break;
+                if (!world.Begin(LocalActor, c, "Gather")) Say("Busy, reserved, bag full or missing tool");
                 break;
             case "bed":
             case "chair":
             case "seat":
             case "door":
-                var action = world.Actions(world.Player, c).FirstOrDefault();
-                if (action == null || !world.Begin(world.Player, c, action.Name)) Say("Busy or blocked"); break;
+                var action = world.Actions(LocalActor, c).FirstOrDefault();
+                if (action == null || !world.Begin(LocalActor, c, action.Name)) Say("Busy or blocked"); break;
             case string id when world.IsStation(id):
                 productIndex = 0; automatic = demand = false;
                 context = c; tab = "Orders";
@@ -255,8 +256,8 @@ public partial class Main : Node2D
                 break;
             case "chest": context = c; tab = "Chest"; break;
             default:
-                var extra = world.Actions(world.Player, c).FirstOrDefault();
-                if (extra != null) { if (!world.Begin(world.Player, c, extra.Name)) Say("Unavailable or busy"); }
+                var extra = world.Actions(LocalActor, c).FirstOrDefault();
+                if (extra != null) { if (!world.Begin(LocalActor, c, extra.Name)) Say("Unavailable or busy"); }
                 else Say("Approach a tree, rock, chest or bench");
                 break;
         }
@@ -275,7 +276,7 @@ public partial class Main : Node2D
                 case Key.L: Manage("Land"); break;
                 case Key.N: Manage("World"); break;
                 case Key.I:
-                    if (world.Player.Near(Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target))) { context = Target; tab = "Actions"; actionPage = 0; }
+                    if (LocalActor.Near(Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target))) { context = Target; tab = "Actions"; actionPage = 0; }
                     else Say("Point at a nearby object");
                     break;
                 case Key.F5: SaveGame(false); break;
@@ -283,7 +284,7 @@ public partial class Main : Node2D
                 case Key.Space: paused = !paused; break;
                 case Key.F: speed = speed == 1 ? 4 : 1; break;
                 case Key.P: tab = "Build"; break;
-                case Key.Escape: pin = corner = null; follow = null; paint = ""; world.Cancel(world.Player); batches = 0; world.Current = null; tab = "Craft"; break;
+                case Key.Escape: pin = corner = null; follow = null; paint = ""; world.Cancel(LocalActor); batches = 0; tab = "Craft"; break;
                 case Key.C: tab = "Craft"; break;
                 case Key.B: tab = "Build"; break;
                 case Key.T: tab = "Town"; break;
@@ -297,7 +298,7 @@ public partial class Main : Node2D
                     else Say("Move closer to something you can interact with");
                     break;
                 case Key.G:
-                    if (world.Player.Near(Target) && world.Natural(Target))
+                    if (LocalActor.Near(Target) && world.Natural(Target))
                     {
                         if (!world.Gathering.Add(Target)) world.Gathering.Remove(Target);
                     }
@@ -313,13 +314,13 @@ public partial class Main : Node2D
         if (click.Position.X >= 928) return;
         if (click.ButtonIndex == MouseButton.Right && tab == "Build")
         {
-            if (!(world.Plans.ContainsKey(cell) ? world.Unplan(cell) : world.Remove(cell))) Say("Move closer, empty chest or wait for worker");
+            if (!(world.Plans.ContainsKey(cell) ? world.Unplan(LocalActor, cell) : world.Remove(LocalActor, cell))) Say("Move closer, empty chest or wait for worker");
         }
         if (click.ButtonIndex != MouseButton.Left) return;
         if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
-        else if (!world.Plan(cell, selected)) Say("Choose an unoccupied build site");
+        else if (!world.Plan(LocalActor, cell, selected)) Say("Choose an unoccupied build site");
     }
 
     static Color Ink(string hex) => new(hex);

@@ -34,20 +34,21 @@ public partial class World
         float attribute = ((role is Role.Haul or Role.Gather ? s.Strength : s.Dexterity) - 1) * .04f;
         return 1 + skill + attribute + (s.Comfort - 50) * .002f + Bonus(a, "clothing") + (role == Role.Build ? Bonus(a, "building") : 0);
     }
-    public bool Equip(Actor a, string id)
+    public bool Equip(Actor actor, string id) => Equip(actor, actor, id);
+    public bool Equip(Actor actor, Actor a, string id)
     {
-        if (!Data.Gear.TryGetValue(id, out var gear) || a is Worker w && (w.Step != Step.Idle || !Player.Near(Cell.At(w.Position)))) return false;
+        if (!IsControlled(actor) || !Data.Gear.TryGetValue(id, out var gear) || (a != actor && (a is not Worker w || !Residents.Contains(w) || w.Step != Step.Idle || !actor.Near(Cell.At(w.Position))))) return false;
         var slots = a.Stats.Equipped;
         var old = slots.GetValueOrDefault(gear.Slot);
         if (old == id)
         {
             int reduce = gear.Slot == "carrying" ? (int)gear.Bonus : 0;
-            if (a.Bag.Free < reduce + (a == Player ? 1 : 0) || Player.Bag.Free < 1 || !Player.Bag.Add(id, 1)) return false;
+            if (a.Bag.Free < reduce + (a == actor ? 1 : 0) || actor.Bag.Free < 1 || !actor.Bag.Add(id, 1)) return false;
             slots.Remove(gear.Slot); a.Bag.Capacity -= reduce;
             return true;
         }
-        if (!Player.Bag.Remove(id, 1)) return false;
-        if (old != null) Player.Bag.Add(old, 1);
+        if (!actor.Bag.Remove(id, 1)) return false;
+        if (old != null) actor.Bag.Add(old, 1);
         slots[gear.Slot] = id;
         if (gear.Slot == "carrying") a.Bag.Capacity += (int)gear.Bonus;
         return true;

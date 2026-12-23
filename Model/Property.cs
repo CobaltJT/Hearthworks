@@ -12,7 +12,7 @@ public record Grant(Cell Site, Guid Holder, Permit Rights);
 public partial class World
 {
     public List<Grant> Grants = new();
-    public Guid Identity(Actor a) => a is Worker w ? w.Id : Guid.Empty;
+    public Guid Identity(Actor a) => a.Id;
     public Guid Family(Worker w) => w.Mind.Family == Guid.Empty ? w.Id : w.Mind.Family;
     public bool Join(Worker w, Worker host)
     {
@@ -27,7 +27,7 @@ public partial class World
         var actor = Identity(a);
         if (Grants.Any(g => g.Site == c && g.Holder == actor && g.Rights.HasFlag(right))) return true;
         if (!Owners.TryGetValue(c, out var owner))
-            return a == Player || right == Permit.Use && (Policy.Facilities || At(c) != "chair");
+            return IsControlled(a) || right == Permit.Use && (Policy.Facilities || At(c) != "chair");
         if (actor == owner) return true;
         return right == Permit.Use && a is Worker w && Residents.Any(h => h.Id == owner && Family(h) == Family(w));
     }
@@ -36,9 +36,9 @@ public partial class World
         if (!actor.Near(site) || !May(actor, site, Permit.Transfer)) return false;
         return ChangeTitle(site, newOwner);
     }
-    public bool GrantTo(Cell c, Guid holder, Permit rights)
+    public bool GrantTo(Actor actor, Cell c, Guid holder, Permit rights)
     {
-        if (!Player.Near(c) || Locked.Contains(c) || !May(Player, c, Permit.Transfer) || !Residents.Any(w => w.Id == holder)) return false;
+        if (!IsControlled(actor) || !actor.Near(c) || Locked.Contains(c) || !May(actor, c, Permit.Transfer) || !controlledActors.Any(a => a.Id == holder) && !Residents.Any(w => w.Id == holder)) return false;
         Grants.RemoveAll(g => g.Site == c && g.Holder == holder);
         if (rights != Permit.None) Grants.Add(new(c, holder, rights));
         return true;

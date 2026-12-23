@@ -20,7 +20,7 @@ public partial class World
     }
     void StopAt(Cell site)
     {
-        if (Current?.Station == site) Current = null;
+        foreach (var actor in crafts.Where(p => p.Value.Station == site).Select(p => p.Key).ToArray()) CancelCraft(actor);
         foreach (var a in Uses.Where(p => p.Value.Site == site).Select(p => p.Key).ToArray()) Cancel(a);
         foreach (var w in Residents)
             if (w.Job != null && (w.Store == site || w.Target == site) || w.Intent?.Choice.Site == site) Interrupt(w);
@@ -37,7 +37,7 @@ public partial class World
             if (id.Length < 2 || id[0] is not ('v' or 'r') || !int.TryParse(id[1..], out int i)) throw new ArgumentException("Use r0 or v0");
             return (id[0] == 'v' ? Visitors : Residents).ElementAtOrDefault(i) ?? throw new ArgumentException("Unknown actor " + id);
         }
-        Actor Person(string id) => id == "player" ? Player : WorkerAt(id);
+        Actor Person(string id) => id == "player" ? Founder : WorkerAt(id);
         void Need(bool condition, string error) { if (!condition) throw new ArgumentException(error); }
         Inventory Target()
         {
@@ -46,7 +46,7 @@ public partial class World
             if (key[0] == "personal" && key.Length == 2) return WorkerAt(key[1]).Effects;
             Need(key.Length == 3, "Use chest:x:y, in:x:y or out:x:y");
             Cell c = new(int.Parse(key[1]), int.Parse(key[2]));
-            Need(!Locked.Contains(c) && Current?.Station != c, "Reserved");
+            Need(!Locked.Contains(c), "Reserved");
             return key[0] switch { "chest" => Chests[c], "in" => Stations[c].Input, "out" => Stations[c].Output, _ => throw new ArgumentException("Unknown inventory") };
         }
         void Change(Inventory bag, string id, int delta)
@@ -73,8 +73,8 @@ public partial class World
                 }
             case "invite":
                 {
-                    var w = WorkerAt(A(1)); Need(Visitors.Contains(w) && Player.Near(Cell.At(w.Position)), "Approach a visitor");
-                    Need(Elapsed >= w.Stats.RetryInvite, "Invitation on cooldown"); result = Invite(w) ? "Joined" : Notice; break;
+                    var w = WorkerAt(A(1)); Need(Visitors.Contains(w) && Founder.Near(Cell.At(w.Position)), "Approach a visitor");
+                    Need(Elapsed >= w.Stats.RetryInvite, "Invitation on cooldown"); result = Invite(Founder, w) ? "Joined" : Notice; break;
                 }
             case "remove":
                 {
@@ -85,7 +85,7 @@ public partial class World
             case "move":
                 {
                     var actor = Person(A(1)); var c = Site(2); Need(Open(c), "Destination blocked");
-                    if (actor is Worker w) Interrupt(w); else { Cancel(Player); Current = null; }
+                    if (actor is Worker w) Interrupt(w); else Cancel(actor);
                     actor.Position = c.Center; break;
                 }
             case "home": { var w = WorkerAt(A(1)); Need(Residents.Contains(w) && MoveHome(w, Site(2), true), "Bed unavailable"); break; }
@@ -143,13 +143,13 @@ public partial class World
                 {
                     var c = Site(1); var plan = Plans[c]; Need(!Locked.Contains(c) && FreeSite(c, plan.Item), "Blocked blueprint");
                     foreach (var (id, count) in plan.Missing.ToArray()) Change(plan.Materials, id, count);
-                    Need(Complete(new Actor(c.Center), c), "Completion failed"); break;
+                    Need(Complete(new Actor(c.Center) { Id = Founder.Id }, c), "Completion failed"); break;
                 }
             case "demolish":
                 {
-                    var c = Site(1); var pos = Player.Position;
-                    try { Player.Position = c.Center; Need(Remove(c), "Empty/unlock site and make bag space"); }
-                    finally { Player.Position = pos; }
+                    var c = Site(1); var pos = Founder.Position;
+                    try { Founder.Position = c.Center; Need(Remove(Founder, c), "Empty/unlock site and make bag space"); }
+                    finally { Founder.Position = pos; }
                     break;
                 }
             case "order":
@@ -159,7 +159,7 @@ public partial class World
                 {
                     var c = Site(1); var station = Stations[c];
                     if (verb == "cancel") { StopAt(c); Orders.Remove(c); break; }
-                    Need(!Locked.Contains(c) && Current?.Station != c, "Station reserved");
+                    Need(!Locked.Contains(c), "Station reserved");
                     if (verb == "order")
                     {
                         var recipe = Data.Recipes.FirstOrDefault(r => r.Station == At(c) && r.Product == A(3)) ?? throw new ArgumentException("Incompatible recipe");
@@ -181,7 +181,7 @@ public partial class World
             case "rep":
                 {
                     var key = Faction(); int target = N(2, -Data.Culture.Limit, Data.Culture.Limit);
-                    Adjust(key, target - Reputation.GetValueOrDefault(key), "Developer", new Worker(Player.Position)); break;
+                    Adjust(key, target - Reputation.GetValueOrDefault(key), "Developer", new Worker(Founder.Position)); break;
                 }
             case "next": NextFaction = Faction(); break;
             case "arrivals": Need(A(1) is "on" or "off", usage); AutoVisits = A(1) == "on"; break;

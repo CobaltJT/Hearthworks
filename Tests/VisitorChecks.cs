@@ -40,8 +40,8 @@ static class VisitorChecks
         unstocked.EvaluateTown();
         Check(unstocked.PublicInns == 1, "restocking inn restores qualification");
         var badSeat = Lab(data, true);
-        badSeat.Player.Position = new Cell(21, 13).Center;
-        Check(badSeat.Remove(new Cell(21, 12)), "remove adjacent chair");
+        badSeat.Founder.Position = new Cell(21, 13).Center;
+        Check(badSeat.Remove(badSeat.Founder, new Cell(21, 12)), "remove adjacent chair");
         badSeat.EvaluateTown();
         Check(badSeat.PublicInns == 0 && !badSeat.Rooms.Any(r => r.Inn), "inn requires adjacent chair");
         Check(empty.Interval / inn.Interval >= 10, "inn is the dominant frequency multiplier");
@@ -55,11 +55,11 @@ static class VisitorChecks
         Check(privateInn.PublicInns == 0 && privateInn.Interval > publicInterval * 10, "public access required");
         var locked = Lab(data, true);
         var entrance = new Cell(21, 14);
-        locked.Player.Position = new Cell(21, 15).Center;
-        Check(locked.Begin(locked.Player, entrance, "Close"), "close inn entrance");
+        locked.Founder.Position = new Cell(21, 15).Center;
+        Check(locked.Begin(locked.Founder, entrance, "Close"), "close inn entrance");
         locked.EvaluateTown();
         Check(locked.PublicInns == 0, "inn must be reachable from the edge");
-        Check(locked.Begin(locked.Player, entrance, "Open"), "reopen inn entrance");
+        Check(locked.Begin(locked.Founder, entrance, "Open"), "reopen inn entrance");
         locked.EvaluateTown();
         Check(locked.PublicInns == 1, "inn qualifies when reachable again");
 
@@ -77,7 +77,7 @@ static class VisitorChecks
         var guaranteed = data;
         var first = Lab(guaranteed, true);
         var second = Lab(guaranteed, true);
-        second.Player.Position = new Cell(35, 29).Center;
+        second.Founder.Position = new Cell(35, 29).Center;
         Worker a = first.Visit()!, b = second.Visit()!;
         Check(a.Position == b.Position && a.Tour?.Target == b.Tour?.Target, "spawn and itinerary independent of founder");
         var start = a.Position;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace Hearth;
@@ -19,6 +20,7 @@ public readonly record struct Cell(int X, int Y)
 
 public class Actor(Vector2 position)
 {
+    public Guid Id { get; init; } = Guid.NewGuid();
     public Vector2 Position = position;
     public Profile Stats = new();
     public float Hunger, Fatigue;
@@ -32,7 +34,24 @@ public class Actor(Vector2 position)
 public partial class World
 {
     public const int Width = 44, Height = 34;
-    public Actor Player = new(new(22.5f, 17.5f));
+    readonly List<Actor> controlledActors = new() { new(new(22.5f, 17.5f)) { Id = Guid.Empty } };
+    public Actor Founder => controlledActors[0];
+    public IReadOnlyList<Actor> ControlledActors => controlledActors.AsReadOnly();
+    public IEnumerable<Actor> Actors => controlledActors.Concat<Actor>(Residents).Concat(Visitors);
+    public bool IsControlled(Actor actor) => controlledActors.Contains(actor);
+    bool IsPresent(Actor actor) => IsControlled(actor) || actor is Worker worker && (Residents.Contains(worker) || Visitors.Contains(worker));
+    bool Occupied(Cell c) => Actors.Any(actor => Touches(actor.Position, c));
+
+    // Register a distinct manual actor in the model; no networking or controller binding here.
+    public Actor AddControlledActor(Guid id, Vector2 position, string name)
+    {
+        if (id == Guid.Empty || id == TownId || Actors.Any(a => a.Id == id) || Money.Accounts.ContainsKey(id) || !Fits(position))
+            throw new ArgumentException("Invalid actor identity or position");
+        var actor = new Actor(position) { Id = id, Stats = new() { Name = name } };
+        controlledActors.Add(actor);
+        Money.Get(id);
+        return actor;
+    }
     public Dictionary<Cell, string> Objects = new();
     public string? At(Cell c) => Objects.GetValueOrDefault(c);
     public static bool Inside(Cell c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
@@ -77,13 +96,13 @@ public partial class World
 
     public bool Gather(Actor actor, Cell c)
     {
-        if ((actor == Player && Locked.Contains(c)) || !actor.Near(c) || !Natural(c)) return false;
+        if (!IsPresent(actor) || (IsControlled(actor) && Locked.Contains(c)) || !actor.Near(c) || !Natural(c)) return false;
         var id = At(c)!;
         var resource = Data.Resources[id];
         if (resource.Tool != null && !actor.Stats.Equipped.ContainsValue(resource.Tool)) return false;
         if (!actor.Bag.Add(resource.Item, resource.Count)) return false;
         if (resource.Regrow > 0) Depleted[c] = new(id, Elapsed + resource.Regrow);
-        Log?.Add(Elapsed, "gathered", actor as Worker, resource.Item, resource.Count);
+        Log?.Add(Elapsed, "gathered", actor, resource.Item, resource.Count);
         Train(actor, Role.Gather);
         Objects.Remove(c);
         dirtyPaths = true;

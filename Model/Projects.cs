@@ -28,7 +28,7 @@ public partial class World
         if (Orders.Values.Any(o => o.Recipe.Product == id)) return false;
         foreach (var c in Stations.Keys.Take(24))
         {
-            if (!Shared(c) || Orders.ContainsKey(c) || Locked.Contains(c) || Current?.Station == c) continue;
+            if (!Shared(c) || Orders.ContainsKey(c) || Locked.Contains(c)) continue;
             var recipe = Data.Recipes.FirstOrDefault(r => r.Product == id && r.Station == At(c));
             if (recipe == null || !recipe.Input.All(p => Stock(p.Key) >= p.Value)) continue;
             shop = c; return true;
@@ -64,9 +64,9 @@ public partial class World
         w.Mind.Note(Elapsed, "Requested " + item);
         return true;
     }
-    public bool Commission(Cell c, string id)
+    public bool Commission(Actor actor, Cell c, string id)
     {
-        if (Petitions.Count >= 24 || !CanPlan(c, id) || Petitions.Any(p => p.Site == c) || Data.Items[id].Layer == "floor") return false;
+        if (Petitions.Count >= 24 || !CanPlan(actor, c, id) || Petitions.Any(p => p.Site == c) || Data.Items[id].Layer == "floor") return false;
         var request = new Proposal { Site = c, Item = id, Sponsor = TownId, Fee = 4, Benefit = "Public facilities" };
         Petitions.Add(request);
         if (Approve(request)) return true;
