@@ -53,7 +53,7 @@ public partial class World
     {
         if (a.Stats.LeaveAt > 0) return false;
         if (Shops.ContainsKey(c) || !Access(a, c) || Chests[c][id] == 0) return false;
-        if (!Shared(c)) return true;
+        if (a == Player && Foods.Contains(id) || !Shared(c)) return true;
         if (Restricted.Contains(id) || Stock(id) <= Reserve.GetValueOrDefault(id)) return false;
         if (!Foods.Contains(id)) return true;
         bool benefit = a is Worker w && w.Mind.Workplace is Cell office && Openings.TryGetValue(office, out var job) && job.Meals;
@@ -62,6 +62,12 @@ public partial class World
     bool Consume(Actor a, Cell c, string id)
     {
         if (!Allowed(a, c, id) || !Chests[c].Remove(id, 1)) return false;
+        return UseGood(a, id, c);
+    }
+    public bool ConsumeInnMeal(Actor a, Cell c, string id)
+    {
+        if (!Foods.Contains(id) || !Shared(c) || !Policy.Facilities ||
+            !Chests.TryGetValue(c, out var chest) || !chest.Remove(id, 1)) return false;
         return UseGood(a, id, c);
     }
     bool UseGood(Actor a, string id, Cell c)

@@ -29,7 +29,7 @@ public record Layout(string Name, int Width, int Height, Dictionary<Cell, string
                 Add(1, 1, name); Add(1, 3, "chest"); Add(4, 3, "chest");
                 Add(2, 1, "rack"); Add(3, 1, "kit"); Add(4, 1, name is "bench" or "saw" ? "jig" : "wheel"); break;
             case "kitchen": Add(1, 1, "stove"); Add(4, 1, "chest"); Add(3, 2, "table"); Add(4, 2, "chair"); break;
-            case "inn": Add(2, 1, "table"); Add(1, 2, "chair"); Add(4, 2, "chair"); break;
+            case "inn": Add(2, 1, "counter"); Add(2, 2, "chair"); Add(4, 1, "barrel"); Add(4, 2, "chest"); break;
             case "storage": case "shop": Add(1, 1, "chest"); Add(4, 1, name == "shop" ? "table" : "chest"); break;
             case "garden": width = 5; height = 3; Add(0, 0, "tree"); Add(4, 0, "bush"); Add(1, 0, "planter"); Add(0, 2, "seat"); Add(4, 2, "hedge"); break;
             case "farm": width = 4; height = 3; break;
@@ -79,6 +79,7 @@ public partial class World
             if (id == "chest")
             {
                 Chests.Add(c, new(100)); Policies.Add(c, new());
+                if (layout.Name == "inn") Chests[c].Add("meal", 12);
                 if (layout.Name == "shop")
                 {
                     Shops[c] = new(); Shops[c].Prices["bread"] = 2; Chests[c].Add("bread", 20);

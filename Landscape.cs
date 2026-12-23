@@ -5,6 +5,23 @@ using V = Godot.Vector2;
 
 public partial class Main
 {
+    float? WorkProgress()
+    {
+        if (world.Uses.TryGetValue(world.Player, out var use) && use.Action.Duration > 0)
+            return Mathf.Clamp(1 - use.Left / use.Action.Duration, 0, 1);
+        if (world.Current is { Duration: > 0 } craft)
+            return Mathf.Clamp(1 - craft.Remaining / craft.Duration, 0, 1);
+        return null;
+    }
+    void WorkRing(V p, float progress)
+    {
+        DrawCircle(p, 22, Ink("152625"), false, 6, true);
+        DrawCircle(p, 22, Ink("e5d7b16e"), false, 2, true);
+        if (progress > 0)
+            DrawArc(p, 22, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * progress, 48, Ink("ffda66"), 4, true);
+    }
+    V ActorScreen(Actor actor) =>
+        actor is Worker { VisitSeat: Cell seat } ? Pos(seat) + new V(0, 3) : Origin + Screen(actor.Position);
     void Landscape()
     {
         Box(0, 0, 928, 800, "314e46");
@@ -88,6 +105,13 @@ public partial class Main
                 case "seat":
                 case "chair":
                     Rect(-12, -16, 24, 32, "644734"); Rect(-10, -5, 20, 18, "d09258"); break;
+                case "counter":
+                    Rect(-21, -12, 42, 30, "543d31"); Rect(-20, -17, 40, 25, "bd8a55");
+                    Rect(-20, 6, 40, 4, "e0b27a"); Rect(-14, 11, 6, 4, "a87245"); Rect(8, 11, 6, 4, "a87245");
+                    break;
+                case "barrel":
+                    Rect(-15, -12, 30, 29, "8c5c37"); Dot(0, -11, 15, "633d2c"); Dot(0, -11, 11, "bc8a55");
+                    Rect(-15, 0, 30, 4, "596266"); Rect(-15, 11, 30, 4, "596266"); break;
                 case "table":
                     Rect(-19, -11, 38, 30, "593e32"); Rect(-20, -16, 40, 28, "b77d47"); Dot(6, -6, 6, "f2dba9"); break;
                 case "stove":
@@ -154,16 +178,17 @@ public partial class Main
         {
             foreach (var person in world.Residents.Select(a => (Actor: (Actor)a, Role: 0))
                 .Concat(world.Visitors.Select(a => (Actor: (Actor)a, Role: 1)))
-                .Append((Actor: world.Player, Role: 2)).OrderBy(x => x.Actor.Position.Y))
-                PreviewPerson(Origin + Screen(person.Actor.Position), person.Actor, person.Role);
+                .Append((Actor: world.Player, Role: 2)).OrderBy(x => ActorScreen(x.Actor).Y))
+                PreviewPerson(ActorScreen(person.Actor), person.Actor, person.Role);
         }
         else
         {
             foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
-            foreach (var guest in world.Visitors) { var spot = Origin + Screen(guest.Position); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
+            foreach (var guest in world.Visitors) { var spot = ActorScreen(guest); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
             Person(new(464, 400), "ffb649");
         }
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
+        if (WorkProgress() is float progress) WorkRing(Origin + Screen(world.Player.Position), progress);
         if (debug || tab == "Manage" && section is "Land" or "Groves" or "Gardens")
         {
             void Outline(Cell a, Cell b, string color)
@@ -177,7 +202,7 @@ public partial class Main
         }
         if (pin is Cell waypoint)
         {
-            var dest = follow == null ? Pos(waypoint) : Origin + Screen(follow.Position);
+            var dest = follow == null ? Pos(waypoint) : ActorScreen(follow);
             var mark = dest.Clamp(new V(24, 118), new V(900, 708));
             DrawCircle(mark, 20, Ink("fff0a7"), false, 3);
             DrawLine(mark, mark + (dest - mark).Normalized() * 24, Ink("fff0a7"), 4);

@@ -51,9 +51,10 @@ public partial class World
         if (w.Hunger >= (urgent ? 80 : 45))
         {
             foreach (var food in Foods)
-                if (w.Effects[food] > 0 && UseEffects(w, food))
+                if (w.Effects[food] > 0)
                 {
-                    Choose(w, "Eat", "Personal food reserve"); return true;
+                    if (w.Step != Step.Idle) { Log?.Add(Elapsed, "cancelled", w, "urgent need"); Release(w); }
+                    if (UseEffects(w, food)) { Choose(w, "Eat", "Personal food reserve"); return true; }
                 }
         }
         if (w.Hunger >= (urgent ? 80 : 45))

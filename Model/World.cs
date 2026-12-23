@@ -22,6 +22,9 @@ public class Actor(Vector2 position)
     public Vector2 Position = position;
     public Profile Stats = new();
     public float Hunger, Fatigue;
+    public float Nutrition => Math.Clamp(100 - Hunger, 0, 100);
+    public float WorkFactor => Nutrition <= 0 ? .4f : Nutrition < 10 ? .7f : 1;
+    public float MovementFactor => Nutrition <= 0 ? .5f : 1;
     public Inventory Bag = new(160);
     public bool Near(Cell c) => Vector2.Distance(Position, c.Center) <= 2.6f;
 }

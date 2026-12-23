@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Hearth;
 
-public record CultureRules(int MinInterval, int MaxInterval, int Visit, int Grace, float Floor, int Limit, int Radius, int[] Levels, float Review, int GardenArea, int GardenOpen, int GardenPlants, int Cooldown, float NoInnMultiplier = 12, float InnStopChance = .45f);
+public record CultureRules(int MinInterval, int MaxInterval, int Visit, int Grace, float Floor, int Limit, int Radius, int[] Levels, float Review, int GardenArea, int GardenOpen, int GardenPlants, int Cooldown, float NoInnMultiplier = 12);
 public record Faction(string Race, string Values, float Base, Dictionary<string, float> Weights, Dictionary<string, int> Minimum, float Commitment);
 public record Standing(string Faction, int Amount, string Reason, string Name, float Time);
 public record Prospect(Cell? Home, Cell? Post, float Score, string Reason)

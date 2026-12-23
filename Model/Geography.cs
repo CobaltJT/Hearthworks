@@ -21,7 +21,7 @@ public partial class World
     public string Ground(Cell c) => Landscape.GetValueOrDefault(c, "grass");
     public bool Natural(Cell c) => At(c) is string id && Data.Resources.ContainsKey(id);
     internal float GatherSpeed(Actor a, string item) =>
-        Speed(a, Role.Gather) + Bonus(a, item == "stone" ? "mining" : "logging");
+        Speed(a, Role.Gather) + (item == "stone" ? Bonus(a, "mining") : item == "wood" ? Bonus(a, "logging") : 0);
     public float Hour => (Elapsed / Data.Rules.DaySeconds * 24 + 8) % 24;
 
     public static World Generate(Catalog data, int seed)

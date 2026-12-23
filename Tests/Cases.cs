@@ -70,15 +70,15 @@ static class Cases
             Expect(a,"consumed inputs",0,w.Stations[new(16,29)].Input.Items.Count);
             Expect(a,"produced one",1,w.Stations[new(16,29)].Output["ornate"]);
         }),
-        new("stock","starter",9000,"Physical inputs and replenishment",(lab,t,a)=>{
+        new("stock","starter",18000,"Physical inputs and replenishment",(lab,t,a)=>{
             var w=lab.State;
             if(t==0){lab.Execute("arrivals off");w.Policies[new(9,29)].Limits["plank"]=0;}
-            if(t==5400){
+            if(t==10800){
                 Expect(a,"target reached",20,w.Stock("plank"));Expect(a,"filter",0,w.Chests[new(9,29)]["plank"]);
                 var site=w.Chests.First(p=>p.Value["plank"]>=4).Key;
                 lab.Execute($"items chest:{site.X}:{site.Y} plank -4");
             }
-            if(t==9000){
+            if(t==18000){
                 Expect(a,"resumed",20,w.Stock("plank"));Expect(a,"wood spent",12L,lab.Trace.Counts.GetValueOrDefault("input/wood"));
                 Expect(a,"stock conserved",33,w.Inventories().Sum(b=>b["wood"]));
             }
@@ -111,13 +111,13 @@ static class Cases
             }
             if(t==6000)Expect(a,"homeless left",3,lab.State.Residents.Count);
         }),
-        new("restore","mixed",600,"Restore at an active boundary",(lab,t,a)=>{
+        new("restore","mixed",1800,"Restore at an active boundary",(lab,t,a)=>{
             if(t==90)Execute(lab,"capture A","shortage");
             if(t==200){
                 lab.Execute("restore A");Expect(a,"clock restored",90L,lab.Ticks);
                 Expect(a,"food restored",true,lab.State.Food>0);lab.State.Audit();
             }
-            if(t==600)Expect(a,"simulation continues",true,lab.State.Produced>0);
+            if(t==1800)Expect(a,"simulation continues",true,lab.State.Produced>0);
         }),
         new("commands","lab",300,"Command validity, independent clocks and snapshots",(lab,t,a)=>{
             if(t==0){

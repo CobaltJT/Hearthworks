@@ -250,6 +250,20 @@
       "Supports": null,
       "Nature": 0,
       "Walkable": true
+    },
+    "counter": {
+      "Name": "Counter",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 5,
+      "Comfort": 2
+    },
+    "barrel": {
+      "Name": "Barrel",
+      "Layer": "object",
+      "Material": "wood",
+      "Value": 4,
+      "Comfort": 2
     }
   },
   "Recipes": [
@@ -712,6 +726,26 @@
       "Station": "bench",
       "Level": 1,
       "Tool": null
+    },
+    {
+      "Input": {
+        "plank": 4
+      },
+      "Output": {
+        "counter": 1
+      },
+      "Seconds": 1,
+      "Station": "bench"
+    },
+    {
+      "Input": {
+        "plank": 3
+      },
+      "Output": {
+        "barrel": 1
+      },
+      "Seconds": 1,
+      "Station": "bench"
     }
   ],
   "SleepSeconds": 5,
@@ -754,6 +788,9 @@
       [
         "lamp"
       ]
+    ],
+    "Inn": [
+      ["counter"], ["chair"], ["barrel"], ["chest"]
     ]
   },
   "Resources": {
@@ -932,8 +969,7 @@
     "MinInterval": 180,
     "MaxInterval": 540,
     "NoInnMultiplier": 12,
-    "InnStopChance": 0.45,
-    "Visit": 64,
+    "Visit": 180,
     "Grace": 180,
     "Floor": 0.5,
     "Limit": 50,

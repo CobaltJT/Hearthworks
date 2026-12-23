@@ -29,7 +29,15 @@ func run():
     await create_timer(0.35).timeout
     if game.PackCount("wood") != 0:
         return fail("Harvest finished early")
+    var progress = game.ActiveProgress()
+    if progress <= 0 or progress >= 1:
+        return fail("Harvest ring progress")
+    click(376, 400)
+    if game.ActiveProgress() < progress or not game.ActivePrompt().begins_with("Gather"):
+        return fail("Duplicate harvest reset or hid progress")
     key(KEY_ESCAPE)
+    if game.ActiveProgress() >= 0:
+        return fail("Cancelled ring still visible")
     await create_timer(1.6).timeout
     if game.PackCount("wood") != 0:
         return fail("Cancelled harvest yielded")
@@ -41,6 +49,9 @@ func run():
     if game.PackCount("wood") != 8:
         return fail("Timed harvest did not finish")
     click(1000, 310)
+    await create_timer(0.25).timeout
+    if game.ActiveProgress() <= 0 or game.ActiveProgress() >= 1:
+        return fail("Craft ring progress")
     await create_timer(1.3).timeout
     if game.PackCount("bench") != 1:
         return fail("Craft menu")

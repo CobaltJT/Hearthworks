@@ -9,6 +9,7 @@ public record Room(int Id, HashSet<Cell> Cells, Dictionary<Cell, string> Content
     public int Size => Cells.Count;
     public bool Bedroom => Roles.Contains("Bedroom");
     public bool Workshop => Roles.Contains("Workshop");
+    public bool Inn => Roles.Contains("Inn");
     public string Label => Roles.Length == 0 ? "Unassigned" : string.Join(" + ", Roles);
 
 }
@@ -86,7 +87,8 @@ internal class RoomDetector(World world)
                 }
                 if (outside) continue;
                 var contents = cells.Where(world.Objects.ContainsKey).ToDictionary(c => c, c => world.Objects[c]);
-                var roles = world.Data.Rooms.Where(rule => rule.Value.All(group => group.Any(contents.ContainsValue))).Select(rule => rule.Key).ToArray();
+                var roles = world.Data.Rooms.Where(rule => rule.Value.All(group => group.Any(contents.ContainsValue))).Select(rule => rule.Key).Where(role => role != "Inn" ||
+                    !contents.ContainsValue("bed") && contents.Any(p => p.Value == "chair" && p.Key.Neighbors().Any(n => contents.GetValueOrDefault(n) == "counter"))).ToArray();
                 rooms.Add(new(y * World.Width + x, cells, contents, roles));
             }
         return rooms;

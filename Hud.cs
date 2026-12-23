@@ -10,9 +10,9 @@ public partial class Main
     const string Gold = "efbb71", Muted = "a5c1b6";
     string Prompt()
     {
-        if (notice > 0) return message;
         if (world.Uses.TryGetValue(world.Player, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
         if (world.Current != null) return $"Crafting   {world.Current.Remaining:0.0}s   ·   {batches} queued";
+        if (notice > 0) return message;
         if (tab == "Build") return $"{(planning ? "Plan" : "Place")} {NameOf(selected)}   ·   Right click to recover   ·   Esc to exit";
         if (Mouse.X >= 928) return "C  Craft      B  Build      T  Town      R  Rooms";
         if (world.Plans.TryGetValue(Target, out var plan)) return $"Plan {NameOf(plan.Item)} · click to " + (plan.Ready ? "finish" : "supply");
@@ -27,7 +27,7 @@ public partial class Main
             "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
             "chair" or "seat" or "door" or "bed" => "Click to " + world.Actions(world.Player, Target).First().Name,
             "chest" => "Click to open storage",
-            _ => "WASD walk   I actions   G harvest   R rooms   P plans"
+            _ => "WASD walk   Shift run   I actions   G harvest   P plans"
         };
     }
 
@@ -37,14 +37,25 @@ public partial class Main
         Box(18, 18, 259, 59, "16292aec");
         TextAt(35, 44, "HEARTHWORKS", 19, Gold);
         TextAt(35, 65, $"{world.Residents.Count} settlers    /    {world.Beds.Count} beds    /    {world.Rooms.Count} rooms", 14);
+        Box(18, 84, 259, 52, "16292aec");
+        float nutrition = world.Player.Nutrition;
+        string foodColor = nutrition <= 0 ? "ef715b" : nutrition < 10 ? "ffba67" : "9fce95";
+        TextAt(35, 105, $"Food {nutrition:0}%{(nutrition <= 0 ? " • Starving" : nutrition < 10 ? " • Hungry" : "")}", 14, foodColor);
+        Box(35, 114, 139, 9, "263c3a");
+        Box(35, 114, 139 * nutrition / 100, 9, foodColor);
+        Button(181, 91, 82, "Eat", () =>
+        {
+            var food = World.Foods.FirstOrDefault(id => Bag[id] > 0);
+            if (food == null || !world.BeginEat(food)) Say("No food in pack or already busy");
+        }, World.Foods.Any(id => Bag[id] > 0), 35);
         Box(18, 738, 570, 44, "16292aec");
         TextAt(34, 766, Prompt());
         Box(610, 738, 300, 44, "16292aec");
         TextAt(624, 765, (paused ? "Paused" : speed + "×") + "  Space / F    F5 save    F9 load", 14, Gold);
         if (debug)
         {
-            Box(18, 85, 259, 32, "16292aec");
-            TextAt(34, 107, "ROOMS    /    R to hide", 14, Gold);
+            Box(18, 145, 259, 32, "16292aec");
+            TextAt(34, 167, "ROOMS    /    R to hide", 14, Gold);
         }
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
@@ -61,8 +72,13 @@ public partial class Main
         foreach (var (id, item) in world.Data.Items.Skip(packPage * 10).Take(10))
         {
             int x = 950 + i % 2 * 161, y = 69 + i / 2 * 26;
-            TextAt(x, y, item.Name, 15, Bag[id] > 0 ? "fff3d3" : Muted);
-            TextAt(x + 105, y, Bag[id].ToString(), 15, Gold);
+            if (World.Foods.Contains(id) && Bag[id] > 0)
+                Button(x, y - 17, 151, $"{item.Name} ×{Bag[id]} · Eat", () => { if (!world.BeginEat(id)) Say("Already busy or missing food"); }, height: 23);
+            else
+            {
+                TextAt(x, y, item.Name, 15, Bag[id] > 0 ? "fff3d3" : Muted);
+                TextAt(x + 105, y, Bag[id].ToString(), 15, Gold);
+            }
             i++;
         }
         Button(950, 201, 99, "C   Craft", () => tab = "Craft", tab == "Craft");
@@ -139,7 +155,9 @@ public partial class Main
                 int count = KeyDown(Key.Shift) > 0 ? Math.Min(10, (deposit ? Bag : chest)[id]) : 1;
                 if (!world.Transfer(context, id, deposit, count)) Say("Check stock, reservations and space");
             }
-            TextAt(950, y + 24, $"{item.Name}  {chest[id]}", 15);
+            if (World.Foods.Contains(id) && chest[id] > 0)
+                Button(950, y, 122, $"{item.Name} {chest[id]} · Eat", () => { if (!world.Begin(world.Player, context, "Eat " + id)) Say("Unavailable or busy"); });
+            else TextAt(950, y + 24, $"{item.Name}  {chest[id]}", 15);
             int limit = rules.Limits.GetValueOrDefault(id, 100);
             Button(1075, y, 57, limit == 0 ? "Off" : limit.ToString(), () => { if (!world.SetLimit(context, id, limit switch { 100 => 0, 0 => 10, 10 => 30, _ => 100 })) Say("Storage reserved"); });
             Button(1137, y, 64, "Store", () => MoveStack(true));

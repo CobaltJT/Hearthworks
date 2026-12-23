@@ -24,6 +24,7 @@ public partial class Worker
 public partial class World
 {
     public HashSet<Cell> Gathering = new();
+    public const float WalkSpeed = 1.8f, RunSpeed = 3.6f;
 
     // Route to an adjacent interaction tile, or to an exact walkable destination.
     public Cell? Route(Cell from, Cell target, Stack<Cell>? trail = null, bool exact = false)
@@ -54,7 +55,7 @@ public partial class World
         return null;
     }
 
-    bool Arrived(Worker w, Cell goal, float dt, bool exact = false, float speed = 3.6f)
+    bool Arrived(Worker w, Cell goal, float dt, bool exact = false, float speed = WalkSpeed)
     {
         var here = Cell.At(w.Position);
         if (w.Waypoint == null && Vector2.DistanceSquared(w.Position, here.Center) > .0001f)

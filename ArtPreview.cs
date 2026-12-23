@@ -276,6 +276,22 @@ public partial class Main
                 R(-11,-6,3,22,"583f35"); R(8,-6,3,22,"583f35"); R(-13,-14,26,10,"684838");
                 R(-12,-14,24,3,"cc9c6e"); P("af7851", -10,-5, 10,-5, 12,9, -12,9);
                 L(-10,1,10,1,"d9a679"); R(-12,9,24,4,"80543b"); return true;
+            case "counter":
+                ArtShadow(p, 20, 14);
+                R(-21,-10,42,29,"5b3e31"); R(-18,-6,36,22,"94633f");
+                R(-15,-4,12,17,"805134"); R(3,-4,12,17,"805134");
+                R(-21,-17,42,23,"ba8853"); R(-21,3,42,4,"e1b680");
+                L(-17,-10,17,-10,"d1a26d"); L(-17,-2,17,-2,"cf9b65");
+                return true;
+            case "barrel":
+                ArtShadow(p, 17, 15);
+                P("674832",-13,-17,13,-17,18,0,13,19,-13,19,-18,0);
+                P("a97647",-10,-15,11,-15,15,0,11,16,-11,16,-15,0);
+                L(-6,-13,-8,0,"c69155"); L(-8,0,-6,16,"c69155");
+                L(6,-13,8,0,"755133"); L(8,0,6,16,"755133");
+                R(-16,-4,32,4,"62666a"); R(-14,11,28,4,"62666a");
+                D(0,-15,12,"573e31"); D(0,-15,10,"b88456"); L(-8,-15,8,-15,"815b3a");
+                D(4,-16,2,"66492e"); return true;
             case "ornate": case "cabinet": case "chest":
                 ArtShadow(p, 17);
                 P("5a413a", -17,-14, 16,-14, 17,16, -17,16); R(-15,-12,30,25,"966342");
@@ -316,13 +332,16 @@ public partial class Main
 
     void PreviewPerson(V p, Actor actor, int role)
     {
+        bool seated = actor is Worker { VisitSeat: not null };
+        if (seated) p += new V(0, 5);
         string coat = role switch { 0 => "527c73", 1 => "865b86", _ => "c08b4d" };
         string trim = role switch { 0 => "9bb7a0", 1 => "d8aecf", _ => "efd191" };
         void P(string col,params float[] xy) => ArtPoly(p,col,xy);
         void R(float x,float y,float w,float h,string col) => ArtRect(p,x,y,w,h,col);
         void D(float x,float y,float r,string col) => ArtDot(p,x,y,r,col);
         ArtShadow(p, 12, 14);
-        P("302f39",-8,6,8,6,10,17,3,17,0,12,-3,17,-10,17);
+        if (seated) P("302f39",-8,6,8,6,13,12,4,12,0,10,-4,12,-13,12);
+        else P("302f39",-8,6,8,6,10,17,3,17,0,12,-3,17,-10,17);
         P("403a3a",-12,11,-11,-7,-6,-12,6,-12,11,-7,12,11,3,13,-3,13);
         P(coat,-10,9,-9,-7,-4,-11,5,-11,9,-6,10,9,3,11,-4,11);
         P(trim,-8,-7,0,-13,8,-8,3,-3,-3,-3);

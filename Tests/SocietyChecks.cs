@@ -89,7 +89,7 @@ static class SocietyChecks
             if (name == "jobless") Check(w.Residents.Any(a => a.Mind.Workplace == bench), "later hires");
             w.Policy.Mode = Control.Managed;
             RunFor(w, 25);
-            Check(w.Locked.Count == 0, name + " unreleased locks");
+            Check(w.Locked.SetEquals(w.Uses.Values.Where(u => u.Action.Exclusive).Select(u => u.Site)), name + " unreleased locks");
             Console.WriteLine("PASS 1200s " + name);
         }
     }
@@ -128,7 +128,7 @@ static class SocietyChecks
         var hungry = poor.Residents[0];
         hungry.Hunger = 85;
         Check(!poor.Allowed(hungry, store, "berry"), "distribution policy");
-        RunFor(poor, 22);
+        RunFor(poor, 35);
         Check(poor.Eaten == 1, "emergency access");
         Audit(poor);
         Console.WriteLine("PASS empty treasury, funding, public policy and emergency access");
@@ -141,7 +141,7 @@ static class SocietyChecks
         RunFor(detour, 16);
         Check(visitor.Intent == null && visitor.Mind.LastFailure.Contains("route") && detour.Locked.Count == 0 && detour.Eaten == 0, "unreachable counter");
         detour.Objects.Remove(new(22, 18));
-        RunFor(detour, 22);
+        RunFor(detour, 38);
         Check(detour.Eaten == 1 && detour.Wallet(visitor).Balance == 6, "route recovery");
         Console.WriteLine("PASS inaccessible offer cooldown and route recovery");
 
@@ -156,12 +156,12 @@ static class SocietyChecks
         Check(!business.Commission(new(23, 18), "chest"), "cap");
         business.Policy.Budget = 5;
         Check(business.Commission(new(23, 18), "chest") && business.Orders[bench].Recipe.Product == "chest", "commission production");
-        RunFor(business, 25);
+        RunFor(business, 40);
         Check(business.At(new(23, 18)) == "chest" && business.Stock("plank") == 0 && !business.Petitions.Any(), "commission completion");
         Audit(business);
         Console.WriteLine("PASS professional proposal, rejection, budget, public production and construction");
 
-        var w = Village(data);
+        var w = Village(data with { Culture = data.Culture with { Grace = 500 } });
         var employee = w.Residents.Single();
         Check(!w.Trade(employee, stall, "bread", true) && w.Chests[stall]["bread"] == 12, "insolvent");
         Check(!w.Transfer(stall, "bread", false, 1) && w.Food == 0, "no free market access");
@@ -170,7 +170,7 @@ static class SocietyChecks
         Check(employee.Mind.Workplace == bench && w.Wallet(employee).Wages == 15 && w.Stock("plank") == 10, "productive contract");
         Check(employee.Stats.Equipped.ContainsValue("hammer") && w.Wallet(employee).Spent == 3, "tool purchase");
         employee.Hunger = 70;
-        RunFor(w, 12);
+        RunFor(w, 26);
         Check(w.Eaten == 1 && employee.Hunger < 15 && w.Chests[stall]["bread"] == 11, "buy then eat");
         w.Player.Bag.Add("rock", w.Player.Bag.Free);
         int before = w.Wallet(w.Player).Balance;
@@ -180,7 +180,7 @@ static class SocietyChecks
         Audit(w);
         Console.WriteLine("PASS paid occupation, market, personal tool, atomic failures and wage circulation");
 
-        w = World.Load(data, w.Save());
+        w = World.Load(w.Data, w.Save());
         employee = w.Residents.Single();
         Check(employee.Mind.Workplace == bench && w.Wallet(employee).Wages == 15 && w.Shops.Count == 1, "contract and ledger persistence");
         var stranger = new Worker(employee.Position);
@@ -213,7 +213,7 @@ static class SocietyChecks
         RunFor(interrupted, 1);
         Check(buyer.Intent == null && !interrupted.Locked.Contains(stall) && interrupted.Wallet(buyer).Balance == 8, "cancel without charge");
         interrupted.Policy.Mode = Control.Mixed;
-        RunFor(interrupted, 25);
+        RunFor(interrupted, 40);
         Check(interrupted.Eaten == 1 && interrupted.Wallet(buyer).Balance == 6, "retry");
         Audit(interrupted);
         Console.WriteLine("PASS control modes, market cancellation, retry and inventory conservation");

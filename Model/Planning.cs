@@ -72,8 +72,8 @@ public partial class World
         string item = option.Item;
         bool buy = plan.Phase == "Buy";
         if (!Trade(w, site, item, buy)) { EndIntent(w, TradeError); return; }
-        if (buy) UseEffects(w, item);
         EndIntent(w);
+        if (buy) UseEffects(w, item);
     }
 
     public bool UseEffects(Worker w, string item)
@@ -87,7 +87,8 @@ public partial class World
             if (gear.Slot == "carrying") w.Bag.Capacity += (int)gear.Bonus;
             return true;
         }
-        if (!Foods.Contains(item) && item is not ("shirt" or "soap")) return false;
+        if (Foods.Contains(item)) return BeginPortableMeal(w, w.Effects, item);
+        if (item is not ("shirt" or "soap")) return false;
         w.Effects.Remove(item, 1);
         return UseGood(w, item, Cell.At(w.Position));
     }

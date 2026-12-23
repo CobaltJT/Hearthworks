@@ -21,6 +21,7 @@ public record Recipe(Dictionary<string, int> Input, Dictionary<string, int> Outp
 public class Craft(Recipe recipe, Cell? station, Station? buffer = null)
 {
     public Cell? Station { get; } = recipe.Station == null ? null : station;
+    public float Duration => recipe.Seconds;
     public float Remaining = recipe.Seconds;
     public bool Valid(World world, Actor actor) => (buffer == null ? recipe.CanMake(actor.Bag) : buffer.Input.Has(recipe.Input) && buffer.Output.Free >= recipe.Output.Values.Sum()) &&
         (recipe.Station == null || Station is Cell c && actor.Near(c) && world.At(c) == recipe.Station && world.Ready(c, recipe));
@@ -57,7 +58,8 @@ public partial class World
     public void Tick(float dt)
     {
         using var sample = Metrics.Tick.Measure();
-        if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt))) Current = null;
+        Player.Hunger = System.Math.Min(100, Player.Hunger + dt * .65f * Data.Races[Player.Stats.Race]);
+        if (Current != null && (!Current.Valid(this, Player) || Current.Advance(this, Player, dt * Player.WorkFactor))) Current = null;
         foreach (var a in Uses.Keys.ToArray()) AdvanceUse(a, dt);
         Work(dt);
         Regenerate();

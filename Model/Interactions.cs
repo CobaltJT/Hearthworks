@@ -6,7 +6,7 @@ namespace Hearth;
 
 public record Interaction(string Name, float Duration, Func<bool> Available, Func<bool> Finish,
     bool Exclusive = true, float Reach = 2.6f, Dictionary<string, int>? Tools = null,
-    Dictionary<string, int>? Cost = null, Dictionary<string, int>? Yield = null);
+    Dictionary<string, int>? Cost = null, Dictionary<string, int>? Yield = null, bool Portable = false);
 
 public record Use(Cell Site, Interaction Action)
 {
@@ -44,7 +44,7 @@ public partial class World
         if (Chests.TryGetValue(c, out var chest))
         {
             foreach (var id2 in Foods.Concat(new[] { "shirt", "soap" }))
-                yield return new((Foods.Contains(id2) ? "Eat " : "Use ") + id2, 1, () => Allowed(a, c, id2), () => Consume(a, c, id2));
+                yield return new((Foods.Contains(id2) ? "Eat " : "Use ") + id2, Foods.Contains(id2) ? MealSeconds : 1, () => Allowed(a, c, id2), () => Consume(a, c, id2));
             foreach (var (item, n) in chest.Items)
                 yield return new("Take " + item, 0, () => a.Bag.Free > 0 && (a == Player || Allowed(a, c, item)), () => chest.Transfer(a.Bag, item, 1), false);
             foreach (var (item, n) in a.Bag.Items)
@@ -56,7 +56,7 @@ public partial class World
     }
     public int Eaten;
     public bool CanUse(Actor actor, Cell site, Interaction action) =>
-        Access(actor, site) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach &&
+        (action.Portable || Access(actor, site) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach) &&
         (action.Tools == null || actor.Bag.Has(action.Tools)) &&
         (action.Cost == null || actor.Bag.Has(action.Cost)) &&
         actor.Bag.Free + (action.Cost?.Values.Sum() ?? 0) >= (action.Yield?.Values.Sum() ?? 0) && action.Available();
@@ -70,6 +70,19 @@ public partial class World
         if (op.Exclusive) Locked.Add(c);
         return AdvanceUse(a, 0);
     }
+    public const float MealSeconds = 15;
+    public bool BeginEat(string id) => BeginPortableMeal(Player, Player.Bag, id);
+    bool BeginPortableMeal(Actor a, Inventory inventory, string id)
+    {
+        if (!Foods.Contains(id) || inventory[id] < 1 || Uses.ContainsKey(a) ||
+            a == Player && Current != null || a is Worker { Intent: not null } ||
+            a is Worker { Step: not Step.Idle }) return false;
+        var site = Cell.At(a.Position);
+        var action = new Interaction("Eat " + id, MealSeconds, () => inventory[id] > 0,
+            () => inventory.Remove(id, 1) && UseGood(a, id, Cell.At(a.Position)), Exclusive: false, Portable: true);
+        Uses[a] = new(site, action);
+        return AdvanceUse(a, 0);
+    }
     public void Cancel(Actor a)
     {
         if (Uses.Remove(a, out var use) && use.Action.Exclusive) Locked.Remove(use.Site);
@@ -79,7 +92,9 @@ public partial class World
         var use = Uses[a];
         var op = use.Action;
         if (!CanUse(a, use.Site, op)) { Cancel(a); return false; }
-        if ((use.Left -= dt) > 0) return true;
+        // Hunger slows founder work, not meals, rest or ordinary usage.
+        float factor = a == Player && (op.Name == "Gather" || op.Name.StartsWith("Make ")) ? Player.WorkFactor : 1;
+        if ((use.Left -= dt * factor) > .00001f) return true;
         Cancel(a);
         if (!op.Finish()) return false;
         if (op.Cost != null) foreach (var (id, n) in op.Cost) a.Bag.Remove(id, n);

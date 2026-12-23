@@ -47,13 +47,13 @@ public partial class Main
                 {
                     if (visiting && world.PublicInns == 0)
                     {
-                        Note(395, "Inn: enclosed room with table + seat.");
-                        Note(419, "No bed. Keep it public and reachable.");
+                        Note(395, "Inn: counter + adjacent chair, barrel,");
+                        Note(419, "stocked food chest; public, no bed.");
                     }
                     return;
                 }
                 var w = roster[index]; var s = w.Stats;
-                Row(315, s.Name + "   /   Locate " + XY(Cell.At(w.Position)), () => { Locate(Cell.At(w.Position)); follow = w; });
+                Row(315, s.Name + "   /   Locate " + XY(w.VisitSeat ?? Cell.At(w.Position)), () => { Locate(w.VisitSeat ?? Cell.At(w.Position)); follow = w; });
                 Note(390, s.Race + "   •   " + s.Faction);
                 Note(418, "Interest   " + s.Interest + "    /    " + s.Favorite);
                 Note(446, "Gather / Haul / Craft / Build / Farm");
@@ -65,7 +65,7 @@ public partial class Main
                 if (visiting)
                 {
                     Note(600, w.VisitActivity switch {
-                        VisitPhase.ToInn => "Walking to the inn", VisitPhase.Resting => "Resting at the inn",
+                        VisitPhase.ToInn => "Walking to the inn", VisitPhase.Eating => "Eating at the inn", VisitPhase.Resting => "Resting at the inn",
                         VisitPhase.Leaving => "Leaving the area", _ => "Passing through"
                     });
                     Row(622, s.RetryInvite > world.Elapsed ? "Retry shortly" : "Invite in person", () => Action(world.Invite(w), world.Player.Near(Cell.At(w.Position)) ? offer.Reason : "Walk closer"), offer.Accept);

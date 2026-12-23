@@ -9,6 +9,7 @@ using V = Godot.Vector2;
 public partial class Main
 {
     Experiment? lab;
+    public int LabMealsEaten() => lab == null ? 0 : world.Eaten;
     public int LabGuestCount() => lab == null ? 0 : world.Visitors.Count;
     public string LabStatus() => lab == null ? "off" : $"{lab.Setup.Scenario}:{lab.Ticks}:{world.Rooms.Count}:{world.Residents.Count}";
     bool panel, typing, preview;
@@ -59,7 +60,7 @@ public partial class Main
                 default:
                     feedback = lab!.Execute(command);
                     if (!ReferenceEquals(world, lab.State)) SyncWorld();
-                    if (follow != null && !world.Visitors.Contains(follow) && !world.Residents.Contains(follow)) { follow = null; pin = null; }
+                    ClearMissingFollow();
                     break;
             }
         }

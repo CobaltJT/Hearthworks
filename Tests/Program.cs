@@ -13,6 +13,7 @@ if (args.Contains("--headless") || args.Contains("--help")) { try { Environment.
 if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(data); return; }
 if (!args.Contains("--profile=fast")) IdentityChecks.Run(data);
 VisitorChecks.Run(data);
+FoodChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -276,7 +277,7 @@ var sleepy = rest.Residents.First();
 sleepy.Fatigue = 99;
 sleepy.Hunger = 99;
 int foodBefore = rest.Food;
-Sim(rest, 15);
+Sim(rest, 25);
 Check(rest.Food < foodBefore && sleepy.Fatigue < 15 && sleepy.Hunger < 50, "eat and sleep");
 Check(sleepy.Id == w.Residents[0].Id && sleepy.Bed == bed && rest.Rooms.Single().Bedroom, "identity and rooms");
 Console.WriteLine("PASS need selection, bed assignment and stable identity");
@@ -295,12 +296,12 @@ var resume = World.Load(data, transit.Save());
 Check(resume.Stock("wood") == 2 && resume.Residents[0].Bag["wood"] == 1 && resume.Locked.Count == 0 &&
     resume.Policies[chest].Limits["plank"] == 10 && resume.Plans.ContainsKey(blue), "restore inventory and plan");
 resume.Residents[0].Hunger = 96;
-Sim(resume, 18);
+Sim(resume, 35);
 Check(resume.Stock("plank") == 6 && resume.Stock("wood") == 0 && resume.Food == 1, "resume and eat");
 transit.Residents[0].Hunger = 96;
 transit.Tick(.04f);
 Check(transit.Locked.Count == 0 && transit.Residents[0].Bag["wood"] == 1, "urgent release");
-Sim(transit, 18);
+Sim(transit, 35);
 Check(transit.Stock("plank") == 6 && transit.Food == 1, "resume interrupted task");
 Console.WriteLine("PASS save during delivery, recovery, urgent interruption and conservation");
 
@@ -447,7 +448,7 @@ economy.Reserve["berry"] = 2;
 economy.Restricted.Add("berry");
 Check(!economy.Begin(consumer, chest, "Eat berry"), "restricted use");
 economy.Restricted.Clear();
-Sim(economy, 6);
+Sim(economy, 19);
 Check(economy.Food == 2 && economy.Consumed["berry"] == 1, "consumption");
 consumer.Stats.Clothing = 0; consumer.Stats.Household = 0;
 economy.Chests[chest].Add("shirt", 1); economy.Chests[chest].Add("soap", 1);
@@ -478,8 +479,8 @@ Put(renewable, chest, "chest");
 renewable.Chests[chest].Add("pip", 1);
 renewable.Designate(field, "greens");
 renewable.Residents.Add(new(door.Center));
-Sim(renewable, 420);
-Check(renewable.Eaten >= 4 && renewable.Stock("greens") >= 10 && renewable.Chests[chest].Free > 65, "renewable food");
+Sim(renewable, 500);
+Check(renewable.Eaten >= 4 && renewable.Stock("greens") >= 10 && renewable.Chests[chest].Free > 65, $"renewable food {renewable.Eaten} {renewable.Stock("greens")} {renewable.Chests[chest].Free}");
 Check(renewable.Residents[0].Stats.Skills[4] > 1, "farm specialization");
 Console.WriteLine("PASS renewable vegetables over multiple days without storage overflow");
 

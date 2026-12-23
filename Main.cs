@@ -41,6 +41,9 @@ public partial class Main : Node2D
     Cell CellAt(V point) => Cell.At(new((point.X - Origin.X) / Tile, (point.Y - Origin.Y) / Tile));
     Cell Target => CellAt(Mouse);
     public int PackCount(string id) => Bag[id];
+    public string ActivePrompt() => Prompt();
+    public float ActiveProgress() => WorkProgress() ?? -1f;
+    const float PlayerWalkSpeed = 2.5f, PlayerRunSpeed = 5f;
     static int KeyDown(Key k) => Input.IsPhysicalKeyPressed(k) ? 1 : 0;
     readonly List<(Rect2 Bounds, Action Click)> buttons = new();
     string tab = "Craft", selected = "bench", message = "";
@@ -99,11 +102,16 @@ public partial class Main : Node2D
         notice -= dt;
         if (paused || typing) { QueueRedraw(); return; }
         var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
-        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player)) world.Move(world.Player, System.Numerics.Vector2.Normalize(dir) * 5 * dt);
+        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player)) world.Move(world.Player, System.Numerics.Vector2.Normalize(dir) * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * world.Player.MovementFactor * dt);
         if (tab is "Chest" or "Orders" or "Actions" && !world.Player.Near(context)) tab = "Craft";
         if (lab != null) RunLab(delta);
         else { ProcessBatch(); for (int i = 0; i < speed; i++) world.Tick(dt); }
+        ClearMissingFollow();
         QueueRedraw();
+    }
+    void ClearMissingFollow()
+    {
+        if (follow != null && !world.Visitors.Contains(follow) && !world.Residents.Contains(follow)) { follow = null; pin = null; }
     }
     void ProcessBatch()
     {
@@ -122,7 +130,7 @@ public partial class Main : Node2D
 
     void Interact(Cell c)
     {
-        int guest = world.Visitors.FindIndex(w => Cell.At(w.Position) == c);
+        int guest = world.Visitors.FindIndex(w => (w.VisitSeat ?? Cell.At(w.Position)) == c);
         if (guest >= 0) { Manage("Visitors"); index = guest; return; }
         if (!world.Player.Near(c)) { Say("Move closer"); return; }
         if (world.Plans.TryGetValue(c, out var plan))
@@ -141,6 +149,7 @@ public partial class Main : Node2D
             case "tree":
             case "rock":
             case "bush":
+                if (world.Uses.TryGetValue(world.Player, out var gathering) && gathering.Site == c && gathering.Action.Name == "Gather") break;
                 if (!world.Begin(world.Player, c, "Gather")) Say("Busy, reserved, bag full or missing tool");
                 break;
             case "bed":
@@ -201,13 +210,10 @@ public partial class Main : Node2D
         }
         if (e is not InputEventMouseButton { Pressed: true } click) return;
         var cell = CellAt(click.Position);
-        if (click.Position.X >= 928)
-        {
-            if (click.ButtonIndex == MouseButton.Left)
-                foreach (var b in buttons)
-                    if (b.Bounds.HasPoint(click.Position)) { b.Click(); break; }
-            return;
-        }
+        if (click.ButtonIndex == MouseButton.Left)
+            foreach (var b in buttons)
+                if (b.Bounds.HasPoint(click.Position)) { b.Click(); return; }
+        if (click.Position.X >= 928) return;
         if (click.ButtonIndex == MouseButton.Right && tab == "Build")
         {
             if (!(world.Plans.ContainsKey(cell) ? world.Unplan(cell) : world.Remove(cell))) Say("Move closer, empty chest or wait for worker");

@@ -55,8 +55,8 @@ Scenario IDs are empty, lab, starter, agricultural, industrial, natural, prosper
 The Tests executable compiles the same Model sources and needs no Godot or display. Use `--key=value` and quote arguments containing spaces. Examples run independently.
 
 ```bash
-dotnet run -c Release --project Tests -- --headless --scenario=natural --seed=42,231 --days=7 --invite --sample=225 --out=reports/before
-dotnet run -c Release --project Tests -- --headless --scenario=natural --seed=42,231 --days=7 --invite --sample=225 '--cmd=rep Verdant 30' --out=reports/after
+dotnet run -c Release --project Tests -- --headless --scenario=lab --seed=42,231 --days=30 --sample=5400 '--cmd=template inn 19 10' '--cmd=items chest:23:12 meal 40' '--cmd=arrivals on' --out=reports/before
+dotnet run -c Release --project Tests -- --headless --scenario=lab --seed=42,231 --days=30 --sample=5400 '--cmd=template inn 19 10' '--cmd=items chest:23:12 meal 40' '--cmd=arrivals on' '--cmd=rep Verdant 30' --out=reports/after
 python3 Tests/compare.py reports/before/42-results.json reports/after/42-results.json
 
 dotnet run -c Release --project Tests -- --headless --scenario=mixed --days=5 '--at=5400:shortage' --history=128 --sample=5400 --save=end.json --out=reports/mixed-test
@@ -126,10 +126,26 @@ With a public inn, the base interval is 1–3 game days; without one it is twelv
 longer. The randomized actual interval varies around that estimate. These are starting
 balance values, not targets verified by extended playtesting.
 
-In the lab try `template inn 19 10`, then `visitor Free`. Guests may or may not stop there.
+In the lab try `template inn 19 10`, then `visitor Free`. The template includes food.
 The regular recruitment and faction rules remain separate from arrival frequency.
-An inn reuses a public dining room without a bed; it needs a public table,
-a public chair/seat with a reachable approach inside the room, and public
-facilities enabled. No lodging economy or automatic meals are part of this change.
+An Inn is distinct from a Dining room: it needs a counter, an adjacent chair,
+a barrel, and a shared chest containing at least one food item. Public facilities
+must be enabled and the seat reachable from the edge. Guests walk, eat for 15
+simulation seconds, then wait another 15 seconds before leaving. Barrels are
+furniture only for now; no liquid inventory or lodging economy is implemented.
+
+For a reproducible first-arrival comparison, run the lab with arrivals enabled
+and stop at the first natural visit:
+
+```bash
+dotnet run -c Release --project Tests -- --headless --scenario=lab --seed=42,231 --days=45 --until=visitor '--cmd=items chest:0:0 meal 12' '--cmd=arrivals on' --out=reports/no-inn
+dotnet run -c Release --project Tests -- --headless --scenario=lab --seed=42,231 --days=45 --until=visitor '--cmd=template inn 19 10' '--cmd=arrivals on' --out=reports/inn
+```
+
+The no-inn run receives the same extra food in the lab pantry to isolate the inn effect. Compare simulated seconds to the first arrival. If the run finishes by duration
+instead of the visit condition, no visit was seen. For faction share experiments,
+use identical inn layouts and keep food stocked; a short run with no arrivals is
+not an observed distribution. The report's expected probabilities still reflect
+the current reputation and conditions.
 Save format 4 remains compatible: new saves remember visit progress and itineraries,
 and existing saves drop the old fixed timer and send any in-flight guests toward an exit.

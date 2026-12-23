@@ -66,14 +66,37 @@ func run():
     command("visitor Free")
     if game.LabGuestCount() != 1:
         return fail("explicit visitor for a reproducible playtest")
-    command("advance 1950 ticks")
-    for i in range(240):
-        if game.LabStatus() == "lab:2190:1:0":
+    command("advance 4200 ticks")
+    for i in range(480):
+        if game.LabStatus() == "lab:4440:1:0":
             break
         await process_frame
-    if game.LabStatus() != "lab:2190:1:0" or game.LabGuestCount() != 0:
+    if game.LabStatus() != "lab:4440:1:0" or game.LabGuestCount() != 0 or game.LabMealsEaten() != 1:
         return fail("visitor leaves after its trip")
-    print("PASS inn template, no opening countdown, manual visit and departure")
+    print("PASS inn template, no opening countdown, meal and departure")
+    command("items player bread 1")
+    command("set player hunger 100")
+    key(KEY_F1)
+    await process_frame
+    await process_frame
+    await click(220, 108)
+    if not game.ActivePrompt().begins_with("Eat") or game.PackCount("bread") != 1:
+        return fail("Player Eat button begins timed meal")
+    command("advance 420 ticks")
+    for i in range(120):
+        if game.LabStatus() == "lab:4860:1:0":
+            break
+        await process_frame
+    if game.LabStatus() != "lab:4860:1:0" or game.PackCount("bread") != 1 or game.ActiveProgress() < 0:
+        return fail("Player meal still in progress at 14 seconds")
+    command("advance 60 ticks")
+    for i in range(120):
+        if game.LabStatus() == "lab:4920:1:0":
+            break
+        await process_frame
+    if game.LabStatus() != "lab:4920:1:0" or game.PackCount("bread") != 0 or game.ActiveProgress() >= 0:
+        return fail("Player meal completes and progress disappears")
+    print("PASS player Eat button, timed meal, progress ring and hunger recovery")
     quit()
 
 func fail(reason):

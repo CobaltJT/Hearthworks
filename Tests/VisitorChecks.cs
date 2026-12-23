@@ -28,14 +28,31 @@ static class VisitorChecks
     {
         var empty = Lab(data, false);
         var inn = Lab(data, true);
-        Check(empty.PublicInns == 0 && inn.PublicInns == 1, "inn qualification");
+        Check(empty.PublicInns == 0 && inn.PublicInns == 1 && inn.Rooms.Any(r => r.Inn), "inn qualification");
+        var dining = Lab(data, false);
+        dining.Command("template kitchen 19 10");
+        Check(dining.Rooms.Any(r => r.Roles.Contains("Dining room")) && dining.PublicInns == 0, "ordinary dining room is not an inn");
+        var unstocked = Lab(data, true);
+        unstocked.Chests[new Cell(23, 12)].Remove("meal", 12);
+        unstocked.EvaluateTown();
+        Check(unstocked.PublicInns == 0, "inn requires stocked food");
+        unstocked.Chests[new Cell(23, 12)].Add("meal", 1);
+        unstocked.EvaluateTown();
+        Check(unstocked.PublicInns == 1, "restocking inn restores qualification");
+        var badSeat = Lab(data, true);
+        badSeat.Player.Position = new Cell(21, 13).Center;
+        Check(badSeat.Remove(new Cell(21, 12)), "remove adjacent chair");
+        badSeat.EvaluateTown();
+        Check(badSeat.PublicInns == 0 && !badSeat.Rooms.Any(r => r.Inn), "inn requires adjacent chair");
         Check(empty.Interval / inn.Interval >= 10, "inn is the dominant frequency multiplier");
-        var stocked = Lab(data, true);
+        var stocked = Lab(data, false);
         float before = stocked.Interval;
         stocked.Command("items chest:0:0 bread -12"); stocked.EvaluateTown();
         Check(stocked.Interval > before, "food affects frequency");
-        stocked.Policy.Facilities = false; stocked.EvaluateTown();
-        Check(stocked.PublicInns == 0 && stocked.Interval > before * 10, "public access required");
+        var privateInn = Lab(data, true);
+        float publicInterval = privateInn.Interval;
+        privateInn.Policy.Facilities = false; privateInn.EvaluateTown();
+        Check(privateInn.PublicInns == 0 && privateInn.Interval > publicInterval * 10, "public access required");
         var locked = Lab(data, true);
         var entrance = new Cell(21, 14);
         locked.Player.Position = new Cell(21, 15).Center;
@@ -57,23 +74,37 @@ static class VisitorChecks
         Check(noInnTime > innTime * 10, "measured no-inn frequency");
         Console.WriteLine($"PASS visitor rate (seed 231: inn {(innTime + 80) / 4f:0.0}s, no inn {(noInnTime + 80) / 4f:0.0}s)");
 
-        var guaranteed = data with { Culture = data.Culture with { InnStopChance = 1 } };
+        var guaranteed = data;
         var first = Lab(guaranteed, true);
         var second = Lab(guaranteed, true);
         second.Player.Position = new Cell(35, 29).Center;
         Worker a = first.Visit()!, b = second.Visit()!;
         Check(a.Position == b.Position && a.Tour?.Target == b.Tour?.Target, "spawn and itinerary independent of founder");
         var start = a.Position;
-        bool rested = false;
-        for (int i = 0; i < 650 && first.Visitors.Count != 0; i++)
+        bool rested = false; float eatingAt = -1, restingAt = -1, leftAt = -1;
+        for (int i = 0; i < 1800 && first.Visitors.Count != 0; i++)
         {
             first.Tick(.1f); second.Tick(.1f);
             Check(first.Visitors.Count == second.Visitors.Count && a.Position == b.Position, "guests never follow the founder");
-            if (a.VisitActivity == VisitPhase.Resting)
+            if (a.VisitActivity == VisitPhase.Eating && eatingAt < 0)
             {
-                rested = true;
+                eatingAt = first.Elapsed;
+                Check(first.Chests[new Cell(23, 12)]["meal"] == 12, "food only consumed at meal completion");
                 var restored = World.Load(guaranteed, first.Save());
                 Check(restored.Visitors.Single().Tour == a.Tour, "active itinerary persisted");
+                for (int j = 0; j < 340; j++) { restored.Tick(.1f); restored.Audit(); }
+                Check(restored.Chests[new Cell(23, 12)]["meal"] == 11, "restored guest finishes exactly one meal");
+            }
+            if (a.VisitActivity == VisitPhase.Resting && restingAt < 0)
+            {
+                rested = true; restingAt = first.Elapsed;
+                Check(first.Chests[new Cell(23, 12)]["meal"] == 11, "one guest meal consumed");
+                Check(restingAt - eatingAt >= 14.8f, "meal takes fifteen seconds");
+            }
+            if (a.VisitActivity == VisitPhase.Leaving && leftAt < 0)
+            {
+                leftAt = first.Elapsed;
+                Check(leftAt - restingAt >= 14.8f, "guest rests for fifteen seconds after eating");
             }
         }
         var end = Cell.At(a.Position);
@@ -86,7 +117,7 @@ static class VisitorChecks
             if (ordinary.Visit()!.Tour?.Inn != null) tourists++;
             ordinary.Command("remove v0");
         }
-        Check(tourists > 0 && tourists < 24, "not all visitors stop at the inn");
+        Check(tourists == 24, "all visitors plan a stop at an available inn");
         var old = JsonNode.Parse(empty.Save())!.AsObject();
         old["Arrival"] = .01;
         old["Culture"]!.AsObject().Remove("VisitProgress");
