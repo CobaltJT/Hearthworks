@@ -207,10 +207,32 @@ public partial class Main
             DrawCircle(mark, 20, Ink("fff0a7"), false, 3);
             DrawLine(mark, mark + (dest - mark).Normalized() * 24, Ink("fff0a7"), 4);
         }
+        if (!artCapturing && !panel && WorkProgress() == null && KeyboardFocus() is InteractionFocus focus)
+        {
+            V target = focus.Person is Worker actor ? ActorScreen(actor) : Pos(focus.Cell);
+            var extent = focus.Person == null ? 21 : 18;
+            var marker = new Rect2(target - new V(extent, extent), new V(extent * 2, extent * 2));
+            if (focus.Person != null)
+            {
+                DrawCircle(target, extent, Ink("182729"), false, 5, true);
+                DrawCircle(target, extent, Ink("ffda66"), false, 3, true);
+            }
+            else
+            {
+                DrawRect(marker, Ink("182729"), false, 5);
+                DrawRect(marker, Ink("ffda66"), false, 3);
+            }
+            // A separate key badge distinguishes the active E target from the
+            // mouse's white selection / blue building cursor.
+            V badge = target + new V(extent - 1, -extent + 1);
+            DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("182729"));
+            DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("ffda66"), false, 1);
+            TextAt(badge.X - 5, badge.Y + 5, "E", 14, "ffda66");
+        }
         if (!artCapturing && Mouse.X < 928)
         {
             var p = Pos(Target);
-            var col = tab != "Build" ? "fff3cd" : planning ? (world.CanPlan(Target, selected) ? "96e6ff" : "ff6c5e") : world.CanPlace(Target, selected) ? "83ffab" : "ff6c5e";
+            var col = tab != "Build" ? "fff3cd" : (world.CanPlan(Target, selected) ? "96e6ff" : "ff6c5e");
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col + "44"));
             DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col), false, 3);
             if (tab == "Build") TextAt(p.X - 17, p.Y + 5, NameOf(selected)[..3], 14, "182729");

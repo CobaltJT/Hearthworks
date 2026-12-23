@@ -37,9 +37,9 @@ Use `dotnet run --project Tests -- --help` for the registry. In the panel cycle 
 | `set actor stat value` | hunger, fatigue or comfort 0–100, strength, dexterity or endurance 1–5, or interest with an existing career such as Woodworker. Comfort changes naturally after editing. |
 | `skill actor role value` | Gather, Haul, Craft, Build or Farm, 0–10. |
 | `home r0 x y`, `hire r0 x y`, `goals r0` | Assign a reachable bed or open post, or release work and reconsider at the next decision opportunity. |
-| `items target item delta`, `clear target` | Signed stack edit or empty an inventory. Targets include actor bags, personal:r0, chest:9:29, in:2:29 and out:2:29. Reservations and capacity apply. |
+| `items target item delta`, `clear target` | Signed stack edit or empty an inventory. Targets include actor bags, personal:r0, chest:9:29, in:2:29 and out:2:29. Reservations and capacity apply. Walls, doors and floors are structure definitions; use their constituent goods instead of injecting packaged structure items. |
 | `money actor delta`, `money town delta` | Adjust balance and issued supply. Unpaid commitments stay protected. |
-| `place id x y`, `demolish x y`, `complete x y` | Free instant placement, recovery into player inventory or completion of a blueprint with missing materials supplied. Range is bypassed. Empty and unlock busy sites first. |
+| `place id x y`, `demolish x y`, `complete x y` | Developer-only instant placement, recovery of materials into the player inventory, or completion of a blueprint with missing materials supplied. Range is bypassed. Empty and unlock busy sites first. |
 | `template name x y [turns] [crop]` | Upper-left origin, 0–3 clockwise quarter turns, default wheat. Example `template farm 5 5 1 greens`. |
 | `order x y product target [fixed]` | Set a maintained or fixed order with automatic dependencies. |
 | `supply x y`, `finish x y`, `cancel x y` | Inject missing batch inputs, perform a valid batch consuming inputs, or cancel the order and release involved tasks. Use `items out:2:29 plank 4` to inject output explicitly. |

@@ -16,7 +16,7 @@ public class Station
     public bool Empty => Input.Items.Count + Output.Items.Count == 0;
 }
 public enum Role { Gather, Haul, Craft, Build, Farm }
-public record Job(Step Kind, Role Role, Cell From, Cell To, string Item, int Count, Recipe? Recipe = null, int Bonus = 0);
+public record Job(Step Kind, Role Role, Cell From, Cell To, string Item, int Count, Recipe? Recipe = null, int Bonus = 0, bool Blueprint = false);
 
 public partial class World
 {

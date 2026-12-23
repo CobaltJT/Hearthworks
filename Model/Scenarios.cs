@@ -38,7 +38,10 @@ public static class Scenarios
         w.Player.Position = new Cell(Math.Min(22, config.Width / 2), Math.Min(17, config.Height / 2)).Center;
         if (!w.Open(Cell.At(w.Player.Position))) throw new ArgumentException(spec.Id + " blocked player start");
         if (spec.Id == "lab") { Cell pantry = new(0, 0); w.Objects[pantry] = "chest"; w.Chests[pantry] = new(100); w.Chests[pantry].Add("bread", 12); w.Policies[pantry] = new(); }
-        if (spec.Id == "lab") foreach (var item in data.Items.Where(p => p.Value.Layer != null)) w.Player.Bag.Add(item.Key, 4);
+        if (spec.Id == "lab")
+            foreach (var item in data.Items.Where(p => p.Value.Layer != null))
+                foreach (var (material, count) in w.BuildCost(item.Key))
+                    w.Player.Bag.Add(material, 4 * count);
         void Place(string name, int x, int y) => w.Stamp(Layout.Create(name), new(x, y));
         bool stress = spec.Id == "stress", crisis = spec.Id == "crisis";
         if (spec.Id is not ("empty" or "lab"))

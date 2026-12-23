@@ -127,7 +127,7 @@ public partial class World
             var resource = j.Kind == Step.Gather ? Data.Resources[At(j.From)!] : null;
             if (resource?.Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
             w.Score = Score(j); Log?.Add(Elapsed, "decision", w, $"{j.Kind} {j.Item} score {w.Score:F1}");
-            w.Delay = resource?.Seconds ?? (j.Kind is Step.Farm or Step.Build ? .5f : 0);
+            w.Delay = resource?.Seconds ?? (j.Kind == Step.Build ? BuildSeconds(j.Item) : j.Kind == Step.Farm ? .5f : 0);
             ReservePay(w, j);
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
@@ -196,8 +196,8 @@ public partial class World
                     else Fail(w, "Pickup failed");
                     break;
                 case Step.Deliver:
-                    Inventory destination = Chests.TryGetValue(j.To, out var chest) ? chest :
-                        Fields.TryGetValue(j.To, out var plot) ? plot.Supply : Plans.TryGetValue(j.To, out var plan) ? plan.Materials : Stations[j.To].Input;
+                    Inventory destination = j.Blueprint ? Plans[j.To].Materials : Chests.TryGetValue(j.To, out var chest) ? chest :
+                        Fields.TryGetValue(j.To, out var plot) ? plot.Supply : Stations[j.To].Input;
                     if (w.Bag.Transfer(destination, j.Item, j.Count)) { Train(w, Role.Haul); Pay(w); Release(w); }
                     else Fail(w, "Delivery blocked");
                     break;

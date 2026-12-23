@@ -92,7 +92,7 @@ public partial class World
     }
     public bool Price(Cell c, string id, int price, bool request = false)
     {
-        if (!Shops.TryGetValue(c, out var shop) || !Player.Near(c) || Locked.Contains(c) || !Data.Items.ContainsKey(id) || price < 0 || price > 999) return false;
+        if (!Shops.TryGetValue(c, out var shop) || !Player.Near(c) || Locked.Contains(c) || !Data.Items.TryGetValue(id, out var item) || item.BuildMaterials != null || price < 0 || price > 999) return false;
         var list = request ? shop.Requests : shop.Prices;
         if (price == 0) list.Remove(id);
         else list[id] = price;
@@ -104,6 +104,7 @@ public partial class World
     public bool Trade(Actor a, Cell c, string id, bool buy)
     {
         using var sample = Metrics.Markets.Measure();
+        if (!Data.Items.TryGetValue(id, out var item) || item.BuildMaterials != null) return Rejected("Not an inventory good");
         if (!Shops.TryGetValue(c, out var shop) || !a.Near(c)) return Rejected("Visit a stall");
         if (Locked.Contains(c) && !(a is Worker w && w.Intent?.Choice.Site == c && w.Intent.Choice.Item == id && w.Intent.Choice.Partner == null))
             return Rejected("Counter reserved");

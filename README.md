@@ -91,31 +91,31 @@ The default game starts on seed 231. Use N to adjust the seed and confirm a repl
 | Input | Effect |
 | --- | --- |
 | WASD / Shift+WASD | Walk / run |
-| Click or E | Use the nearby object under the cursor. Click a tree, rock or berry bush to start gathering |
+| E / Click | Interact with the highlighted nearby target / use the clicked target. Works for resources, furniture, stations, people and construction plans |
 | I | List object actions, durations and availability. Gold buttons indicate available actions |
 | Eat / food stack | Use the Eat button by the nutrition meter, click food in your pack or click a food entry in a nearby chest to eat |
 | C / Esc | Open crafting / cancel the current player action and exit placement |
 | Click recipe | Make one batch. Hold Shift to queue five. Stay near the required station |
-| B / P | Enter instant build / toggle blueprint placement. Choose a part and click the map |
-| Right click while building | Recover a placed part or cancel a plan and reclaim its material |
+| B / P | Open construction planning. Choose a part and click the map to place a free blueprint |
+| Right click while planning | Cancel a blueprint or recover a completed structure (within reach) |
 | G | Mark or unmark a nearby harvest target for workers |
 | T | Inspect settlement statistics, residents, jobs, orders, stock, rooms and locks |
 | R | Toggle room tint, IDs, activity labels, destination lines and orange reservation markers |
 | Space / F | Pause or resume / toggle 1× and 4× simulation speed |
 | F5 / F9 | Save / load the single local slot in user://settlement.json |
 
-Use **More**, **Recipes**, **More parts** and **More items** to cycle through pages. Player reach is 2.6 tiles. Doors are initially open and always enclose rooms. Click to toggle passage. Keep the doorway clear.
+Use **More**, **Recipes**, **More parts** and **More items** to cycle through pages. Player reach is 2.6 tiles. Doors are initially open and always enclose rooms. Press E while highlighted or click to toggle passage. Keep the doorway clear.
 
 ## First settlement
 
-1. Harvest five trees and a berry bush. Click a nearby resource and wait for the gather timer; Esc cancels without collecting it. Trees and deposits take longer than berries. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B and place it.
-2. Stand beside the workbench. Press C and craft 14 batches of planks. Turn 26 planks into seven walls, one door, a bed and a chest. The chest is on the second recipe page.
-3. Build a 3×3 ring with a door centered on one side and a bed in the middle. Stand in the doorway to reach the rear corners. Floors are optional. Check the bedroom with R.
-4. Place the chest outside near the bench. Press Esc and click the chest. Store berries and at least 12 wood. Shift moves up to ten units. Keep some food in your pack and eat when nutrition is low. To attract visitors sooner, build a separate inn with a counter, an adjacent chair, a barrel and a shared food chest. Keep the door open and verify that V reports Inns 1. Keep food in stock and continue gathering while you wait; when a Free Marches visitor arrives, use V to locate them and invite them nearby. Each new resident needs a free bed and two food units per prospective resident including existing residents. Keep an accessible adjacent tile beside each bed.
+1. Harvest five trees and a berry bush. Face a nearby resource and press E (or click it), then wait for the gather timer; Esc cancels without collecting it. Trees and deposits take longer than berries. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B, click a tile to plan it, approach the plan and press E to install it.
+2. Stand beside the workbench. Press C and craft 14 batches of planks. Save planks for seven walls and one door, and craft a bed and a chest. Walls, doors and floors no longer require a separate crafting step.
+3. Plan a 3×3 ring with a door centered on one side and a bed in the middle, then approach and build each plan with E. Construction takes time; the ring shows progress. Stand in the doorway to reach the rear corners. Floors are optional. Check the bedroom with R.
+4. Plan and install the chest outside near the bench. Press Esc and interact with the chest. Store berries and at least 12 wood. Shift moves up to ten units. Keep some food in your pack and eat when nutrition is low. To attract visitors sooner, build a separate inn with a counter, an adjacent chair, a barrel and a shared food chest. Keep the door open and verify that V reports Inns 1. Keep food in stock and continue gathering while you wait; when a Free Marches visitor arrives, use V to locate them and invite them nearby. Each new resident needs a free bed and two food units per prospective resident including existing residents. Keep an accessible adjacent tile beside each bed.
 5. Click the bench. Select Planks, Maintain stock and 20, then Apply order. Watch deliveries under T. At 20 stored planks, take four and watch production resume. G can mark more trees and bushes in advance.
 6. Build a woodshop (four wood and one stone), then request two beds at the bench with Make once and Auto dependencies enabled. The bench or woodshop can supply missing planks. The woodshop also makes chips. Keep space for all outputs.
-7. Press P, select a bed and click inside another room. Workers haul the finished bed from storage and install it. To contribute manually, leave build mode and click the plan once to supply the part and again to finish. A pale blue plan turns gold when supplied. Until completion it leaves navigation and room boundaries unchanged.
-8. Add a stove and maintain meals from berries and wood. A stone shop makes blocks from stone and walls from blocks. Enable automatic dependencies on the stone wall order to process raw stone on the same station.
+7. Press P, select a bed and click inside another room. Workers haul the finished bed from storage and install it. To build manually, approach a plan and press E (or click it outside planning mode). Materials are used only when construction finishes. Esc cancels the current work. A pale blue plan turns gold when NPCs have delivered all its materials. Until completion it leaves navigation and room boundaries unchanged.
+8. Add a stove and maintain meals from berries and wood. A stone shop makes blocks from stone; use those blocks directly when constructing stone walls.
 
 ## Managing work
 

@@ -22,6 +22,8 @@ public partial class World
     bool Material(string id, out Cell? shop)
     {
         shop = null;
+        if (Data.Items[id].BuildMaterials is { } materials)
+            return materials.All(m => Stock(m.Key) >= m.Value + Plans.Values.Sum(p => p.Missing.Where(x => x.Key == m.Key).Sum(x => x.Value)));
         if (Stock(id) > Petitions.Count(p => p.Approved && p.Item == id)) return true;
         if (Orders.Values.Any(o => o.Recipe.Product == id)) return false;
         foreach (var c in Stations.Keys.Take(24))
@@ -94,7 +96,7 @@ public partial class World
             p.Commission = station;
         }
         p.Site = c; p.Approved = true;
-        Plans.Add(c, new(p.Item));
+        Plans.Add(c, NewPlan(p.Item));
         ProjectError = "";
         return true;
     }

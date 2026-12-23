@@ -14,6 +14,7 @@ if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(
 if (!args.Contains("--profile=fast")) IdentityChecks.Run(data);
 VisitorChecks.Run(data);
 FoodChecks.Run(data);
+BuildChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -122,11 +123,10 @@ Check(w.Current == null, "no phantom workstation");
 Make("bench");
 Check(w.Place(bench, "bench") && !w.Place(bench, "bench"), "bench");
 Make("plank", 14);
-Make("wall", 7);
-Make("door");
+
 Make("bed");
 Make("chest");
-Make("floor");
+
 Console.WriteLine("PASS gathering, movement and timed crafting");
 
 Check(w.Place(bed, "floor") && w.Place(bed, "bed"), "floor under bed");
@@ -199,7 +199,7 @@ Console.WriteLine("PASS reservations, fixed order, harvest and full storage");
 var rooms = new World(data);
 rooms.Gather(rooms.Player, new(24, 18));
 rooms.Move(rooms.Player, new(.4f, .4f));
-rooms.Player.Bag.Add("wall", 12);
+rooms.Player.Bag.Add("plank", 24);
 rooms.Player.Bag.Add("bench", 1);
 rooms.Player.Bag.Add("bed", 1);
 for (int x = 21; x <= 24; x++)
@@ -216,7 +216,7 @@ Console.WriteLine("PASS multiple room roles and unreachable target");
 var interrupted = new World(data);
 interrupted.Player.Bag.Add("bench", 1);
 interrupted.Player.Bag.Add("chest", 1);
-interrupted.Player.Bag.Add("wall", 4);
+interrupted.Player.Bag.Add("plank", 8);
 Check(interrupted.Place(bench, "bench") && interrupted.Place(chest, "chest"), "setup");
 interrupted.Chests[chest].Add("wood", 1);
 interrupted.Residents.Add(new(new Cell(22, 17).Center));
@@ -240,7 +240,8 @@ void Sim(World sim, float duration)
 }
 void Put(World sim, Cell cell, string id)
 {
-    Check(sim.Player.Bag.Add(id, 1) && sim.Place(cell, id), "install " + id);
+    foreach (var (material, count) in sim.BuildCost(id)) Check(sim.Player.Bag.Add(material, count), "fixture material");
+    Check(sim.Place(cell, id), "install " + id);
 }
 var town = new World(data);
 Cell saw = new(23, 16), second = new(24, 17), blue = new(22, 19);
@@ -265,8 +266,10 @@ maker.Priorities[3] = 3;
 Sim(town, 12);
 Check(town.At(blue) == "bed" && town.Stock("bed") == 1 && !town.Open(blue), "built");
 Cell manual = new(21, 18);
-town.Player.Bag.Add("wall", 1);
-Check(town.Plan(manual, "wall") && town.Supply(manual) && town.Complete(town.Player, manual) && !town.Open(manual), "manual plan");
+town.Player.Bag.Add("plank", 2);
+Check(town.Plan(manual, "wall") && town.StartBuild(manual), "manual plan");
+Sim(town, 5);
+Check(!town.Open(manual) && town.Player.Bag["plank"] == 0, "manual construction");
 Check(town.Begin(town.Player, blue, "Sleep") && !town.Remove(blue), "sleep reserves");
 town.Cancel(town.Player);
 Check(!town.Locked.Contains(blue), "cancel");
@@ -359,15 +362,15 @@ var stone = new World(data);
 Put(stone, bench, "mason"); Put(stone, chest, "chest");
 stone.Chests[chest].Add("stone", 4);
 stone.Residents.Add(new(door.Center));
-stone.Configure(bench, RecipeFor("brick"), 2, false, true);
+stone.Configure(bench, RecipeFor("block"), 4, false, true);
 for (int i = 0; i < 500 && stone.Stations[bench].Output["block"] == 0; i++) stone.Tick(.04f);
 Check(stone.Stations[bench].Output["block"] == 2, "local outputs");
 stone = World.Load(data, stone.Save());
 Sim(stone, 45);
-Check(stone.Stock("stone") == 0 && stone.Stock("brick") == 2 && stone.Stations[bench].Empty, "stone balance");
+Check(stone.Stock("stone") == 0 && stone.Stock("block") == 4 && stone.Stations[bench].Empty, "stone balance");
 Check(stone.Plan(blue, "brick"), "plan stone wall");
-Sim(stone, 10);
-Check(!stone.Open(blue) && stone.Stock("brick") == 1, "stone construction");
+Sim(stone, 18);
+Check(!stone.Open(blue) && stone.Stock("block") == 2, "stone construction");
 Console.WriteLine("PASS stone chain, buffer persistence and construction");
 
 var dining = new World(data);

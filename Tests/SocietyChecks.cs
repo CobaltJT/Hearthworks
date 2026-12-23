@@ -16,7 +16,7 @@ static class SocietyChecks
     }
     static void Put(World w, Cell c, string item)
     {
-        w.Player.Bag.Add(item, 1);
+        foreach (var (material, count) in w.BuildCost(item)) Check(w.Player.Bag.Add(material, count), "fixture material");
         Check(w.Place(c, item), "Install " + item + " " + c);
     }
     static void Audit(World w)
@@ -49,7 +49,7 @@ static class SocietyChecks
             if (name == "broken") w.Chests[store].Remove("wood", 20);
             if (name == "competition")
             {
-                w.Chests[store].Add("wall", 2);
+                w.Chests[store].Add("plank", 4);
                 Check(w.Commission(new(21, 18), "wall") && w.Commission(new(23, 18), "wall"), "two commissions");
                 Check(!w.Commission(new(23, 18), "wall"), "no duplicate");
             }
@@ -84,7 +84,7 @@ static class SocietyChecks
             Check(changes <= 15, "occupation thrashing");
             Check(w.Stock("plank") == 20 && w.Stock("wood") == 10, name + " resource balance");
             Check(w.Chests[stall]["bread"] + w.Stock("berry") + w.Eaten == (name == "shortage" ? 32 : 52), name + " food balance");
-            if (name == "competition") Check(w.Stock("wall") == 0 && w.Plans.Count == 0, "competing projects");
+            if (name == "competition") Check(w.At(new(21, 18)) == "wall" && w.At(new(23, 18)) == "wall" && w.Plans.Count == 0, "competing projects");
             if (name == "homeless") Check(w.Residents.All(a => a.Bed == null), "no phantom housing");
             if (name == "jobless") Check(w.Residents.Any(a => a.Mind.Workplace == bench), "later hires");
             w.Policy.Mode = Control.Managed;

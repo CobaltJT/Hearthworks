@@ -162,7 +162,13 @@ public partial class Main
                 if (!Browse(world.Plans.Count, "Plan")) break;
                 var plan = world.Plans.ElementAt(index);
                 Row(330, NameOf(plan.Value.Item) + "   " + XY(plan.Key), () => Locate(plan.Key));
-                Note(400, plan.Value.Ready ? "Supplied · waiting for builder" : "Waiting for " + plan.Value.Item);
+                Note(400, plan.Value.Ready ? "Supplied · waiting for builder" : "Materials needed:");
+                int materialY = 430;
+                foreach (var (id, count) in world.BuildCost(plan.Value.Item))
+                {
+                    Note(materialY, $"{NameOf(id)}   {plan.Value.Materials[id]}/{count} delivered");
+                    materialY += 25;
+                }
                 break;
             case "Alerts":
                 var messages = Alerts().GroupBy(x => x.Text).ToArray();

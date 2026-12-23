@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Hearth;
 
-public record Item(string Name, string? Layer = null, bool Walkable = false, string? Material = null, int Value = 0, int Comfort = 0, int Decor = 0, Dictionary<string, int>? Supports = null, int Nature = 0);
+public record Item(string Name, string? Layer = null, bool Walkable = false, string? Material = null, int Value = 0, int Comfort = 0, int Decor = 0, Dictionary<string, int>? Supports = null, int Nature = 0, Dictionary<string, int>? BuildMaterials = null, float BuildSeconds = .6f);
 public record Catalog(Dictionary<string, Item> Items, Recipe[] Recipes, Dictionary<string, string[][]> Rooms, Dictionary<string, Resource> Resources, Dictionary<string, Crop> Crops, Dictionary<string, Gear> Gear, Dictionary<string, int> Quality, Rules Rules, SocietyRules Society, Dictionary<string, float> Races, Dictionary<string, Faction> Factions, CultureRules Culture, float SleepSeconds = 5, int FoodPerResident = 2)
 {
     public static Catalog Load(string json) => JsonSerializer.Deserialize<Catalog>(json)!;
@@ -68,34 +68,36 @@ public partial class World
     partial void Changed();
     public List<Worker> Residents = new();
     public HashSet<Cell> Locked = new();
-    public bool CanPlace(Cell c, string id)
+    // Immediate placement is reserved for simulation fixtures; gameplay uses Plan/StartBuild.
+    internal bool CanPlace(Cell c, string id)
     {
-        if (!Inside(c) || !Player.Near(c) || Player.Bag[id] < 1 || Locked.Contains(c)) return false;
+        if (!Inside(c) || !Player.Near(c) || !May(Player, c, Permit.Modify) ||
+            !Data.Items.TryGetValue(id, out var item) || item.Layer == null || !BuildCost(id).All(p => Player.Bag[p.Key] >= p.Value) || Locked.Contains(c)) return false;
         return !Plans.ContainsKey(c) && FreeSite(c, id);
     }
     bool FreeSite(Cell c, string id)
     {
-        if (Ground(c) == "water" || Fields.ContainsKey(c)) return false;
+        if (!Inside(c) || Ground(c) == "water" || Fields.ContainsKey(c)) return false;
         var item = Data.Items[id];
         if (item.Layer == "floor") return !Floors.Contains(c) && !Natural(c);
         return item.Layer != null && At(c) == null && (item.Walkable ||
             (!Touches(Player.Position, c) && !Residents.Concat(Visitors).Any(a => Touches(a.Position, c))));
     }
-    public bool Place(Cell c, string id)
+    internal bool Place(Cell c, string id)
     {
         if (!CanPlace(c, id)) return false;
-        Train(Player, Role.Build); return Install(c, id, Player.Bag);
+        foreach (var (material, count) in BuildCost(id)) Player.Bag.Remove(material, count);
+        Train(Player, Role.Build); Install(c, id); return true;
     }
-    bool Install(Cell c, string id, Inventory bag)
+    void Install(Cell c, string id)
     {
-        if (!bag.Remove(id, 1)) return false;
-        Grants.RemoveAll(g => g.Site == c);
+        // A floor laid underneath an existing object does not change its title or grants.
+        if (At(c) == null) Grants.RemoveAll(g => g.Site == c);
         if (Data.Items[id].Layer == "floor") Floors.Add(c);
         else Objects.Add(c, id);
         if (id == "chest") { Chests.Add(c, new(100)); Policies[c] = new(); }
         if (IsStation(id)) Stations[c] = new();
         Changed();
-        return true;
     }
     public bool Remove(Cell c)
     {
@@ -104,7 +106,10 @@ public partial class World
         if (!Player.Near(c) || Locked.Contains(c) || Natural(c) ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;
         var id = At(c) ?? (Floors.Contains(c) ? "floor" : null);
-        if (id == null || !Player.Bag.Add(id, 1)) return false;
+        if (id == null) return false;
+        var recovered = BuildCost(id);
+        if (recovered.Values.Sum() > Player.Bag.Free) return false;
+        foreach (var (material, count) in recovered) Player.Bag.Add(material, count);
         if (!Objects.Remove(c)) Floors.Remove(c);
         CloseOffice(c); Grants.RemoveAll(g => g.Site == c);
         Owners.Remove(c); Unclaimed.Remove(c);

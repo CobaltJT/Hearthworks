@@ -32,6 +32,7 @@ public partial class Main : Node2D
     {
         pin = corner = null; follow = null; paint = ""; confirmNew = false; paused = false;
         tab = "Craft"; batches = 0; queued = null; buttons.Clear(); index = person = 0;
+        facing = System.Numerics.Vector2.Zero;
     }
     const float Tile = 44;
     V Origin => new V(464, 400) - Screen(world.Player.Position);
@@ -43,6 +44,7 @@ public partial class Main : Node2D
     public int PackCount(string id) => Bag[id];
     public string ActivePrompt() => Prompt();
     public float ActiveProgress() => WorkProgress() ?? -1f;
+    System.Numerics.Vector2 facing;
     const float PlayerWalkSpeed = 2.5f, PlayerRunSpeed = 5f;
     static int KeyDown(Key k) => Input.IsPhysicalKeyPressed(k) ? 1 : 0;
     readonly List<(Rect2 Bounds, Action Click)> buttons = new();
@@ -58,7 +60,7 @@ public partial class Main : Node2D
     Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && world.Player.Near(p.Key)
         && world.Access(world.Player, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
-    bool automatic, planning, paused;
+    bool automatic, paused;
     int speed = 1, craftPage, buildPage, packPage, storePage, person;
     void SaveGame(bool load)
     {
@@ -102,7 +104,11 @@ public partial class Main : Node2D
         notice -= dt;
         if (paused || typing) { QueueRedraw(); return; }
         var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
-        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player)) world.Move(world.Player, System.Numerics.Vector2.Normalize(dir) * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * world.Player.MovementFactor * dt);
+        if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(world.Player))
+        {
+            facing = System.Numerics.Vector2.Normalize(dir);
+            world.Move(world.Player, facing * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * world.Player.MovementFactor * dt);
+        }
         if (tab is "Chest" or "Orders" or "Actions" && !world.Player.Near(context)) tab = "Craft";
         if (lab != null) RunLab(delta);
         else { ProcessBatch(); for (int i = 0; i < speed; i++) world.Tick(dt); }
@@ -128,14 +134,94 @@ public partial class Main : Node2D
 
     }
 
-    void Interact(Cell c)
+    // Resolve keyboard interaction against the founder, never the mouse. Only
+    // actionable cells compete, not every nearby wall or decorative tile.
+    readonly record struct InteractionFocus(Cell Cell, Worker? Person, System.Numerics.Vector2 Point);
+    InteractionFocus? KeyboardFocus()
     {
-        int guest = world.Visitors.FindIndex(w => (w.VisitSeat ?? Cell.At(w.Position)) == c);
+        var player = world.Player;
+        var origin = Cell.At(player.Position);
+        InteractionFocus? best = null;
+        float bestScore = float.PositiveInfinity;
+        void Consider(Cell site, Worker? person, System.Numerics.Vector2 point)
+        {
+            if (person == null && !player.Near(site)) return;
+            var delta = point - player.Position;
+            float distance = delta.Length();
+            // Bias toward the last movement direction, while still allowing
+            // an object immediately alongside the founder to be selected.
+            float alignment = distance > .001f ? System.Numerics.Vector2.Dot(delta / distance, facing) : 0;
+            float score = distance - .8f * alignment;
+            if (score < bestScore - .0001f)
+            {
+                best = new(site, person, point);
+                bestScore = score;
+            }
+        }
+        foreach (var actor in world.Visitors.Concat(world.Residents))
+        {
+            var site = actor.VisitSeat ?? Cell.At(actor.Position);
+            if (player.Near(Cell.At(actor.Position)))
+                Consider(site, actor, actor.VisitSeat is Cell seat ? seat.Center : actor.Position);
+        }
+        // The current interaction radius is 2.6 tiles; only scan its vicinity.
+        for (int y = origin.Y - 3; y <= origin.Y + 3; y++)
+            for (int x = origin.X - 3; x <= origin.X + 3; x++)
+            {
+                Cell site = new(x, y);
+                if (!World.Inside(site) || !player.Near(site)) continue;
+                string? id = world.At(site);
+                if (world.Plans.ContainsKey(site) || world.Shops.ContainsKey(site) || world.Unclaimed.Contains(site) ||
+                    world.Fields.ContainsKey(site) || world.Natural(site) || world.IsStation(id) ||
+                    id is "bed" or "chair" or "seat" or "door" or "chest" ||
+                    (id != null && world.ExtraActions.ContainsKey(id) && (id != null && world.Actions(player, site).Any())))
+                    Consider(site, null, site.Center);
+            }
+        return best;
+    }
+
+    string InteractionHint(InteractionFocus focus)
+    {
+        if (focus.Person is Worker actor) return "Talk to " + actor.Stats.Name;
+        var c = focus.Cell;
+        if (world.Plans.TryGetValue(c, out var plan)) return "Build " + NameOf(plan.Item);
+        if (world.Shops.ContainsKey(c)) return "Visit stall";
+        if (world.Fields.TryGetValue(c, out var field)) return world.FarmAction(field) + " " + field.Crop;
+        var id = world.At(c);
+        if (world.Natural(c)) return "Gather " + id;
+        if (world.IsStation(id)) return "Open " + NameOf(id!);
+        if (id == "chest") return world.Unclaimed.Contains(c) ? "Claim storage" : "Open storage";
+        var action = world.Actions(world.Player, c).FirstOrDefault();
+        string name = id != null && world.Data.Items.TryGetValue(id, out var item) ? item.Name : id ?? "object";
+        return action != null ? action.Name + " " + name : "Interact with " + name;
+    }
+
+    // The smoke test can ask what the very same resolver would select.
+    public string ActiveInteraction() => KeyboardFocus() is InteractionFocus focus ? InteractionHint(focus) : "";
+    public string ActivePanel() => tab == "Manage" ? section : tab;
+
+    void InteractPerson(Worker actor)
+    {
+        int guest = world.Visitors.IndexOf(actor);
         if (guest >= 0) { Manage("Visitors"); index = guest; return; }
+        int resident = world.Residents.IndexOf(actor);
+        if (resident >= 0) { Manage("People"); index = resident + 1; }
+    }
+
+    void Interact(Cell c, bool includePeople = true)
+    {
+        if (includePeople)
+        {
+            var guest = world.Visitors.FirstOrDefault(w => (w.VisitSeat ?? Cell.At(w.Position)) == c);
+            if (guest != null) { InteractPerson(guest); return; }
+            var resident = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c && world.Player.Near(c));
+            if (resident != null) { InteractPerson(resident); return; }
+        }
         if (!world.Player.Near(c)) { Say("Move closer"); return; }
         if (world.Plans.TryGetValue(c, out var plan))
         {
-            if (!(plan.Ready ? world.Complete(world.Player, c) : world.Supply(c))) Say("Check materials, worker and clearance");
+            if (world.Uses.TryGetValue(world.Player, out var building) && building.Site == c && building.Action.Name.StartsWith("Build ")) return;
+            if (!world.StartBuild(c)) Say("Check materials, clearance and reservations");
             return;
         }
         if (world.Shops.ContainsKey(c)) { Manage("Market"); index = Array.IndexOf(world.Chests.Keys.ToArray(), c); return; }
@@ -156,8 +242,8 @@ public partial class Main : Node2D
             case "chair":
             case "seat":
             case "door":
-                var action = world.Actions(world.Player, c).First();
-                if (!world.Begin(world.Player, c, action.Name)) Say("Busy or blocked"); break;
+                var action = world.Actions(world.Player, c).FirstOrDefault();
+                if (action == null || !world.Begin(world.Player, c, action.Name)) Say("Busy or blocked"); break;
             case string id when world.IsStation(id):
                 productIndex = 0; automatic = demand = false;
                 context = c; tab = "Orders";
@@ -168,7 +254,11 @@ public partial class Main : Node2D
                 }
                 break;
             case "chest": context = c; tab = "Chest"; break;
-            default: Say("Click a tree, rock, chest or bench"); break;
+            default:
+                var extra = world.Actions(world.Player, c).FirstOrDefault();
+                if (extra != null) { if (!world.Begin(world.Player, c, extra.Name)) Say("Unavailable or busy"); }
+                else Say("Approach a tree, rock, chest or bench");
+                break;
         }
     }
 
@@ -192,13 +282,20 @@ public partial class Main : Node2D
                 case Key.F9: SaveGame(true); break;
                 case Key.Space: paused = !paused; break;
                 case Key.F: speed = speed == 1 ? 4 : 1; break;
-                case Key.P: planning = tab != "Build" || !planning; tab = "Build"; break;
+                case Key.P: tab = "Build"; break;
                 case Key.Escape: pin = corner = null; follow = null; paint = ""; world.Cancel(world.Player); batches = 0; world.Current = null; tab = "Craft"; break;
                 case Key.C: tab = "Craft"; break;
-                case Key.B: planning = false; tab = "Build"; break;
+                case Key.B: tab = "Build"; break;
                 case Key.T: tab = "Town"; break;
                 case Key.R: debug = !debug; break;
-                case Key.E: Interact(Target); break;
+                case Key.E:
+                    if (KeyboardFocus() is InteractionFocus focus)
+                    {
+                        if (focus.Person is Worker actor) InteractPerson(actor);
+                        else Interact(focus.Cell, includePeople: false);
+                    }
+                    else Say("Move closer to something you can interact with");
+                    break;
                 case Key.G:
                     if (world.Player.Near(Target) && world.Natural(Target))
                     {
@@ -222,7 +319,7 @@ public partial class Main : Node2D
         if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
-        else if (!(planning ? world.Plan(cell, selected) : world.Place(cell, selected))) Say("Check distance, stock and free space");
+        else if (!world.Plan(cell, selected)) Say("Choose an unoccupied build site");
     }
 
     static Color Ink(string hex) => new(hex);

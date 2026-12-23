@@ -20,6 +20,11 @@ public partial class World
     public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
     public IEnumerable<Interaction> Actions(Actor a, Cell c)
     {
+        if (a == Player && Plans.TryGetValue(c, out var plan))
+        {
+            yield return BuildAction(a, c, plan);
+            yield break;
+        }
         if (Shops.ContainsKey(c) || !Access(a, c)) yield break;
         if (Fields.TryGetValue(c, out var field) && FarmAction(field) != "Growing")
             yield return new(FarmAction(field), 0, () => true, () => Tend(a, c));
@@ -56,7 +61,7 @@ public partial class World
     }
     public int Eaten;
     public bool CanUse(Actor actor, Cell site, Interaction action) =>
-        (action.Portable || Access(actor, site) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach) &&
+        (action.Portable || (action.Name.StartsWith("Build ") ? May(actor, site, Permit.Modify) : Access(actor, site)) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach) &&
         (action.Tools == null || actor.Bag.Has(action.Tools)) &&
         (action.Cost == null || actor.Bag.Has(action.Cost)) &&
         actor.Bag.Free + (action.Cost?.Values.Sum() ?? 0) >= (action.Yield?.Values.Sum() ?? 0) && action.Available();
@@ -93,7 +98,7 @@ public partial class World
         var op = use.Action;
         if (!CanUse(a, use.Site, op)) { Cancel(a); return false; }
         // Hunger slows founder work, not meals, rest or ordinary usage.
-        float factor = a == Player && (op.Name == "Gather" || op.Name.StartsWith("Make ")) ? Player.WorkFactor : 1;
+        float factor = a == Player && (op.Name == "Gather" || op.Name.StartsWith("Make ") || op.Name.StartsWith("Build ")) ? Player.WorkFactor : 1;
         if ((use.Left -= dt * factor) > .00001f) return true;
         Cancel(a);
         if (!op.Finish()) return false;

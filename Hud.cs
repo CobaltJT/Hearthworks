@@ -7,15 +7,27 @@ using System.Linq;
 public partial class Main
 {
     Recipe[] Products => world.Data.Recipes.Where(r => r.Station == world.At(context)).ToArray();
+    KeyValuePair<string, Item>[] InventoryItems => world.Data.Items.Where(p => p.Value.BuildMaterials == null).ToArray();
+    string BuildMaterials(string id) => string.Join(" + ", world.BuildCost(id).Select(p => $"{p.Value} × {NameOf(p.Key)}"));
     const string Gold = "efbb71", Muted = "a5c1b6";
     string Prompt()
     {
         if (world.Uses.TryGetValue(world.Player, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
         if (world.Current != null) return $"Crafting   {world.Current.Remaining:0.0}s   ·   {batches} queued";
         if (notice > 0) return message;
-        if (tab == "Build") return $"{(planning ? "Plan" : "Place")} {NameOf(selected)}   ·   Right click to recover   ·   Esc to exit";
-        if (Mouse.X >= 928) return "C  Craft      B  Build      T  Town      R  Rooms";
-        if (world.Plans.TryGetValue(Target, out var plan)) return $"Plan {NameOf(plan.Item)} · click to " + (plan.Ready ? "finish" : "supply");
+        if (!(tab == "Manage" && section is "Land" or "Gardens" && paint != "") && KeyboardFocus() is InteractionFocus focus)
+        {
+            if (focus.Person == null && world.Plans.TryGetValue(focus.Cell, out var focusedPlan))
+            {
+                var missing = world.BuildCost(focusedPlan.Item).Where(m => Bag[m.Key] + focusedPlan.Materials[m.Key] < m.Value)
+                    .Select(m => $"{m.Value - Bag[m.Key] - focusedPlan.Materials[m.Key]} × {NameOf(m.Key)}").ToArray();
+                return "E  " + InteractionHint(focus) + (missing.Length > 0 ? "   ·   Need " + string.Join(", ", missing) : $"   ·   {world.BuildSeconds(focusedPlan.Item):0.#}s");
+            }
+            return "E  " + InteractionHint(focus) + "   ·   WASD walk";
+        }
+        if (tab == "Build") return $"Plan {NameOf(selected)}   ·   click tile   ·   E builds nearby plan";
+        if (Mouse.X >= 928) return "E  Interact   C  Craft   B  Plan   T  Town";
+        if (world.Plans.TryGetValue(Target, out var plan)) return $"Build {NameOf(plan.Item)} · {BuildMaterials(plan.Item)} · {world.BuildSeconds(plan.Item):0.#}s";
         if (tab == "Manage" && section == "Land") return $"{world.Ground(Target)}  {XY(Target)}   {paint}   " + (corner == null ? "Select start" : "Select end");
         if (world.Fields.TryGetValue(Target, out var field)) return $"{field.Crop}   {world.FarmAction(field)}   stage {world.Stage(field)}";
         if (world.Natural(Target)) return "Gather " + world.At(Target) + "   ·   Tool " + (world.Data.Resources[world.At(Target)!].Tool ?? "optional");
@@ -25,9 +37,9 @@ public partial class Main
         return id switch
         {
             "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
-            "chair" or "seat" or "door" or "bed" => "Click to " + world.Actions(world.Player, Target).First().Name,
+            "chair" or "seat" or "door" or "bed" => world.Actions(world.Player, Target).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
             "chest" => "Click to open storage",
-            _ => "WASD walk   Shift run   I actions   G harvest   P plans"
+            _ => "WASD walk   Shift run   E interact   I actions   P plans"
         };
     }
 
@@ -68,8 +80,8 @@ public partial class Main
         TextAt(950, 37, "TRAVEL PACK", 17, Gold);
         TextAt(1170, 37, $"{Bag.Capacity - Bag.Free} / {Bag.Capacity}", 15, Muted);
         int i = 0;
-        Button(1080, 10, 75, "More", () => packPage = (packPage + 1) % ((world.Data.Items.Count + 9) / 10), false, 31);
-        foreach (var (id, item) in world.Data.Items.Skip(packPage * 10).Take(10))
+        Button(1080, 10, 75, "More", () => packPage = (packPage + 1) % ((InventoryItems.Length + 9) / 10), false, 31);
+        foreach (var (id, item) in InventoryItems.Skip(packPage * 10).Take(10))
         {
             int x = 950 + i % 2 * 161, y = 69 + i / 2 * 26;
             if (World.Foods.Contains(id) && Bag[id] > 0)
@@ -82,9 +94,9 @@ public partial class Main
             i++;
         }
         Button(950, 201, 99, "C   Craft", () => tab = "Craft", tab == "Craft");
-        Button(1056, 201, 99, "B   Build", () => { tab = "Build"; planning = false; }, tab == "Build");
+        Button(1056, 201, 99, "B   Plan", () => tab = "Build", tab == "Build");
         Button(1162, 201, 99, "T   Town", () => tab = "Town", tab == "Town");
-        TextAt(950, 277, tab.ToUpperInvariant(), 17, Gold);
+        TextAt(950, 277, (tab == "Build" ? "PLAN" : tab.ToUpperInvariant()), 17, Gold);
         switch (tab)
         {
             case "Craft":
@@ -101,18 +113,23 @@ public partial class Main
                 }
                 TextAt(950, 683, "Shift + click queues five batches", 15, Muted);
                 TextAt(950, 721, "Start with wood from a tree.", 15);
-                TextAt(950, 747, "Craft a bench, then press B to place.", 15);
+                TextAt(950, 747, "Craft a bench, then B to plan, E to build.", 15);
                 TextAt(950, 773, "Stand nearby to make planks.", 15);
                 break;
             case "Build":
                 int row = 0;
                 Button(1110, 247, 151, "More parts  >", () => buildPage = (buildPage + 1) % ((world.Data.Items.Values.Count(it => it.Layer != null) + 5) / 6));
                 foreach (var (id, item) in world.Data.Items.Where(p => p.Value.Layer != null).Skip(buildPage * 6).Take(6))
-                    Button(950, 300 + row++ * 52, 311, $"{item.Name}   × {Bag[id]}", () => selected = id, id == selected);
-                Button(950, 620, 311, planning ? "P   Blueprint mode" : "P   Instant build", () => planning = !planning, planning);
-                TextAt(950, 673, "Floors are optional. Press R to inspect.", 15);
-                TextAt(950, 716, "Green tiles allow placement.", 15, Muted);
-                TextAt(950, 742, "Right click recovers the top item.", 15, Muted);
+                {
+                    int yPlan = 294 + row++ * 54;
+                    Button(950, yPlan, 311, $"{item.Name}   ·   {world.BuildSeconds(id):0.#}s", () => selected = id, id == selected, 32);
+                    bool stocked = world.BuildCost(id).All(p => Bag[p.Key] >= p.Value);
+                    TextAt(960, yPlan + 48, BuildMaterials(id), 13, stocked ? Gold : Muted);
+                }
+                TextAt(950, 650, $"Plan: {NameOf(selected)} • click tile", 15);
+                TextAt(950, 678, "Approach a plan and press E to build.", 15, Gold);
+                TextAt(950, 716, "Right click cancels or recovers.", 15, Muted);
+                TextAt(950, 742, "Floors are optional.", 15, Muted);
                 TextAt(950, 768, "Esc returns to interaction.", 15, Muted);
                 break;
             case "Actions": ActionList(); break;
@@ -148,7 +165,7 @@ public partial class Main
         TextAt(1075, 277, $"{chest.Free} space free", 15, Muted);
         int y = 298;
         var rules = world.Policies[context];
-        foreach (var (id, item) in world.Data.Items.Skip(storePage * 7).Take(7))
+        foreach (var (id, item) in InventoryItems.Skip(storePage * 7).Take(7))
         {
             void MoveStack(bool deposit)
             {
@@ -164,7 +181,7 @@ public partial class Main
             Button(1206, y, 55, "Take", () => MoveStack(false));
             y += 46;
         }
-        Button(950, 630, 145, "More items  >", () => storePage = (storePage + 1) % ((world.Data.Items.Count + 6) / 7));
+        Button(950, 630, 145, "More items  >", () => storePage = (storePage + 1) % ((InventoryItems.Length + 6) / 7));
         Button(1100, 630, 161, "Priority " + rules.Priority, () => rules.Priority = (rules.Priority + 1) % 4);
         TextAt(950, 701, "Click a limit to change it or filter out.", 15);
         TextAt(950, 737, "Shift moves up to 10 units.", 15, Muted);

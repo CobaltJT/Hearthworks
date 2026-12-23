@@ -49,7 +49,13 @@ public partial class World
         Require(Orders.All(p => Stations.ContainsKey(p.Key) && At(p.Key) == p.Value.Recipe.Station && Data.Recipes.Contains(p.Value.Recipe)), "invalid recipe");
         Require(Money.Accounts.Values.Sum(a => (long)a.Balance) == Money.Issued && Money.Accounts.Values.All(a => a.Balance >= 0) && AvailableFunds >= 0, "currency ledger");
         Require(Open(Cell.At(Player.Position)) && actors.All(a => Open(Cell.At(a.Position)) && Data.Factions.ContainsKey(a.Stats.Faction) && Data.Races.ContainsKey(a.Stats.Race)), "character location or identity");
-        foreach (var bag in Inventories()) Require(bag.Free >= 0 && bag.Items.All(p => p.Value > 0 && Data.Items.ContainsKey(p.Key)), "inventory stack or capacity");
+        foreach (var bag in Inventories()) Require(bag.Free >= 0 && bag.Items.All(p => p.Value > 0 && Data.Items.TryGetValue(p.Key, out var item) && item.BuildMaterials == null), "inventory stack or capacity");
+        foreach (var plan in Plans.Values)
+        {
+            var cost = BuildCost(plan.Item);
+            Require(plan.Materials.Capacity == cost.Values.Sum() && plan.Materials.Items.All(p =>
+                cost.ContainsKey(p.Key) && p.Value <= cost[p.Key]), "invalid blueprint supplies");
+        }
         var claims = new HashSet<Cell>();
         foreach (var w in actors)
         {

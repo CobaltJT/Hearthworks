@@ -51,7 +51,7 @@ public partial class World
         }
         void Change(Inventory bag, string id, int delta)
         {
-            Need(Data.Items.ContainsKey(id) && delta != int.MinValue && (delta > 0 ? bag.Add(id, delta) : bag.Remove(id, -delta)), "Check item, amount and capacity");
+            Need(Data.Items.TryGetValue(id, out var definition) && definition.BuildMaterials == null && delta != int.MinValue && (delta > 0 ? bag.Add(id, delta) : bag.Remove(id, -delta)), "Check item, amount and capacity");
             Log?.Add(Elapsed, "devItems", null, id, delta);
         }
         string verb = A(0);
@@ -137,12 +137,12 @@ public partial class World
                 {
                     var c = Site(2); string id = A(1);
                     Need(Data.Items.TryGetValue(id, out var item) && item.Layer != null && !Locked.Contains(c) && !Plans.ContainsKey(c) && FreeSite(c, id), "Blocked placement");
-                    var supply = new Inventory(1); supply.Add(id, 1); Install(c, id, supply); Log?.Add(Elapsed, "devPlaced", null, id); break;
+                    Install(c, id); Log?.Add(Elapsed, "devPlaced", null, id); break;
                 }
             case "complete":
                 {
                     var c = Site(1); var plan = Plans[c]; Need(!Locked.Contains(c) && FreeSite(c, plan.Item), "Blocked blueprint");
-                    if (!plan.Ready) Change(plan.Materials, plan.Item, 1);
+                    foreach (var (id, count) in plan.Missing.ToArray()) Change(plan.Materials, id, count);
                     Need(Complete(new Actor(c.Center), c), "Completion failed"); break;
                 }
             case "demolish":

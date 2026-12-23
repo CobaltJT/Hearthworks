@@ -94,10 +94,18 @@ public partial class World
             w.Residents.Add(new(a.Position) { Id = a.Id, Bag = a.Bag.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Bed = a.Bed, Stats = a.Stats ?? new() { Name = "Settler " + (w.Residents.Count + 1) }, Priorities = a.Priorities.Length == 4 ? a.Priorities.Append(2).ToArray() : a.Priorities });
         foreach (var o in save.Orders)
         {
+            // Obsolete structural production orders cannot generate inventory items.
+            if (catalog.Items.GetValueOrDefault(o.Product)?.BuildMaterials != null) continue;
             var r = catalog.Recipes.Single(r => r.Product == o.Product && r.Station == w.At(o.Site));
             w.Orders[o.Site] = new(r, o.Target, o.Maintain, o.Auto) { ByDemand = o.Demand, Remaining = o.Remaining };
         }
-        foreach (var b in save.Plans) w.Plans[b.Site] = new(b.Item) { Materials = b.Materials.Restore() };
+        foreach (var b in save.Plans)
+        {
+            var plan = w.NewPlan(b.Item);
+            plan.Materials = b.Materials.Restore();
+            plan.Materials.Capacity = w.BuildCost(b.Item).Values.Sum();
+            w.Plans[b.Site] = plan;
+        }
         if (save.Region is Region region)
         {
             w.Seed = region.Seed; w.Landscape = new(region.Ground); w.Depleted = new(region.Depleted);
@@ -128,6 +136,30 @@ public partial class World
             foreach (var (a, pack) in state.Guests.Zip(state.Personal))
                 w.Visitors.Add(new(a.Position) { Id = a.Id, Stats = a.Stats!, Bag = a.Bag.Restore(), Effects = pack.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Priorities = a.Priorities, Tour = state.Tours?.GetValueOrDefault(a.Id) });
         }
+        // Older saves store prebuilt walls/floors/doors as packaged goods.
+        // Return their exact original bill of materials, including staged deliveries.
+        // Excess goods go to the reclaimable returned-goods inventory, not into oblivion.
+        foreach (var inventory in w.Inventories().Distinct().ToArray())
+        {
+            foreach (var (id, count) in inventory.Items.ToArray())
+            {
+                if (catalog.Items.GetValueOrDefault(id)?.BuildMaterials is not { } materials) continue;
+                inventory.Remove(id, count);
+                foreach (var (material, perUnit) in materials)
+                {
+                    int total = checked(perUnit * count);
+                    int fits = Math.Min(total, inventory.Free);
+                    if (fits > 0) inventory.Add(material, fits);
+                    if (total > fits) w.LostAndFound.Add(material, total - fits);
+                }
+            }
+        }
+        foreach (var station in w.Shops.Values)
+            foreach (var id in catalog.Items.Where(p => p.Value.BuildMaterials != null).Select(p => p.Key))
+            {
+                station.Prices.Remove(id);
+                station.Requests.Remove(id);
+            }
         w.Changed();
         w.EvaluateTown();
         return w;

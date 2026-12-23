@@ -21,16 +21,28 @@
     },
     "wall": {
       "Name": "Wall",
-      "Layer": "boundary"
+      "Layer": "boundary",
+      "BuildMaterials": {
+        "plank": 2
+      },
+      "BuildSeconds": 3
     },
     "floor": {
       "Name": "Floor",
-      "Layer": "floor"
+      "Layer": "floor",
+      "BuildMaterials": {
+        "plank": 1
+      },
+      "BuildSeconds": 1.2
     },
     "door": {
       "Name": "Door",
       "Layer": "boundary",
-      "Walkable": true
+      "Walkable": true,
+      "BuildMaterials": {
+        "plank": 3
+      },
+      "BuildSeconds": 2
     },
     "bed": {
       "Name": "Bed",
@@ -59,7 +71,11 @@
     },
     "brick": {
       "Name": "Stone wall",
-      "Layer": "boundary"
+      "Layer": "boundary",
+      "BuildMaterials": {
+        "block": 2
+      },
+      "BuildSeconds": 4
     },
     "chair": {
       "Name": "Chair",
@@ -288,33 +304,6 @@
     },
     {
       "Input": {
-        "plank": 2
-      },
-      "Output": {
-        "wall": 1
-      },
-      "Seconds": 0.25
-    },
-    {
-      "Input": {
-        "plank": 1
-      },
-      "Output": {
-        "floor": 1
-      },
-      "Seconds": 0.2
-    },
-    {
-      "Input": {
-        "plank": 3
-      },
-      "Output": {
-        "door": 1
-      },
-      "Seconds": 0.5
-    },
-    {
-      "Input": {
         "plank": 5
       },
       "Output": {
@@ -360,16 +349,6 @@
       },
       "Output": {
         "block": 2
-      },
-      "Seconds": 1,
-      "Station": "mason"
-    },
-    {
-      "Input": {
-        "block": 2
-      },
-      "Output": {
-        "brick": 1
       },
       "Seconds": 1,
       "Station": "mason"
@@ -423,36 +402,6 @@
       "Output": {
         "plank": 4,
         "woodchip": 1
-      },
-      "Seconds": 1,
-      "Station": "saw"
-    },
-    {
-      "Input": {
-        "plank": 2
-      },
-      "Output": {
-        "wall": 1
-      },
-      "Seconds": 1,
-      "Station": "saw"
-    },
-    {
-      "Input": {
-        "plank": 1
-      },
-      "Output": {
-        "floor": 1
-      },
-      "Seconds": 1,
-      "Station": "saw"
-    },
-    {
-      "Input": {
-        "plank": 3
-      },
-      "Output": {
-        "door": 1
       },
       "Seconds": 1,
       "Station": "saw"

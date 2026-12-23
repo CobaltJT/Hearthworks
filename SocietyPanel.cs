@@ -10,7 +10,7 @@ public partial class Main
     int goods, partner, profession, slots = 1, offerPay = -1, ask = 2, bid = 1;
     bool meals;
     Cell? commission;
-    string Merchandise => world.Data.Items.Keys.ElementAt(goods);
+    string Merchandise => InventoryItems.ElementAt(goods % InventoryItems.Length).Key;
     string Who(Guid id) => id == World.TownId ? "Town" : id == Guid.Empty ? "Founder" :
         world.Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Former member";
     void Action(bool ok, string error = "Check access, distance or reservations") => Say(ok ? "Done" : error);
@@ -20,7 +20,7 @@ public partial class Main
     }
     void ItemPicker(int y)
     {
-        int n = world.Data.Items.Count;
+        int n = InventoryItems.Length;
         Pair(y, "<   " + NameOf(Merchandise), () => goods = (goods + n - 1) % n, "Next item   >", () => goods = (goods + 1) % n);
     }
     void SocietyPage()
@@ -207,7 +207,7 @@ public partial class Main
         var p = world.Petitions[index];
         Row(461, Who(p.Sponsor) + "   ·   " + XY(p.Site), () => Locate(p.Site));
         Note(531, p.Benefit);
-        Note(561, $"Needs one {p.Item}   ·   {p.Fee} crowns");
+        Note(561, $"{BuildMaterials(p.Item)}   ·   {p.Fee} crowns");
         if (p.Approved) { Note(610, world.Plans[p.Site].Ready ? "Awaiting builder" : "Awaiting delivery"); return; }
         Pair(598, "Approve", () => Action(world.Approve(p), world.ProjectError), "Reject", () => Action(world.Reject(p)));
         Row(652, "Approve at marked tile", () => Action(commission is Cell c && world.Approve(p, c), "Choose an open tile within policy"));

@@ -59,19 +59,36 @@ func run():
     await process_frame
     await process_frame
     click(420, 356)
-    if game.PackCount("bench") != 0:
-        return fail("Build menu")
+    if game.PackCount("bench") != 1 or game.ActiveProgress() >= 0:
+        return fail("Planning consumed a part or started work")
+    key(KEY_ESCAPE)
+    click(420, 356)
+    if game.PackCount("bench") != 1 or game.ActiveProgress() < 0:
+        return fail("Construction did not begin as timed work")
+    await create_timer(0.15).timeout
+    if game.PackCount("bench") != 1 or game.ActiveProgress() <= 0 or game.ActiveProgress() >= 1:
+        return fail("Build ring progress")
+    key(KEY_ESCAPE)
+    await create_timer(0.8).timeout
+    if game.PackCount("bench") != 1 or game.ActiveProgress() >= 0:
+        return fail("Cancelled construction consumed part")
+    click(420, 356)
+    if not await wait_for_bench(0):
+        return fail("Construction did not finish")
+    key(KEY_B)
     click(420, 356, MOUSE_BUTTON_RIGHT)
     if game.PackCount("bench") != 1:
         return fail("Demolition")
-    print("PASS timed and cancelled harvest, craft menu, placement and demolition")
+    print("PASS timed and cancelled harvest, craft menu, free plan, timed/cancelled construction and demolition")
     if "--check-save" in OS.get_cmdline_user_args():
         if FileAccess.file_exists("user://settlement.json"):
             return fail("Use a fresh test data directory")
         key(KEY_F5)
         click(420, 356)
-        if game.PackCount("bench") != 0:
-            return fail("Post-save change")
+        key(KEY_ESCAPE)
+        click(420, 356)
+        if not await wait_for_bench(0):
+            return fail("Post-save construction")
         key(KEY_F9)
         if game.PackCount("bench") != 1:
             return fail("Reload")
@@ -84,11 +101,12 @@ func run():
         click(420, 356)
         if game.PackCount("bench") != 1:
             return fail("Blueprint charged early")
+        key(KEY_F5)
+        key(KEY_F9)
         key(KEY_ESCAPE)
         click(420, 356)
-        if game.PackCount("bench") != 0:
-            return fail("Supply blueprint")
-        click(420, 356)
+        if not await wait_for_bench(0):
+            return fail("Build saved blueprint in one action")
         click(420, 356)
         await process_frame
         await process_frame
@@ -159,6 +177,13 @@ func run():
         key(KEY_F9)
         print("PASS identity pages and garden persistence")
     quit()
+
+func wait_for_bench(count):
+    for i in range(150):
+        if game.PackCount("bench") == count:
+            return true
+        await create_timer(0.02).timeout
+    return false
 
 func fail(reason):
     push_error(reason)
