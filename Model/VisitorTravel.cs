@@ -28,7 +28,7 @@ public partial class World
 
     static readonly Cell[] Border = Enumerable.Range(0, Width).SelectMany(x => new[] { new Cell(x, 0), new Cell(x, Height - 1) })
         .Concat(Enumerable.Range(1, Height - 2).SelectMany(y => new[] { new Cell(0, y), new Cell(Width - 1, y) })).ToArray();
-    static readonly Cell MapCenter = new(Width / 2, Height / 2);
+
     InnStop[] innStops = Array.Empty<InnStop>();
     public int PublicInns { get; private set; }
 
@@ -87,16 +87,16 @@ public partial class World
         var action = new Interaction(eating ? "Eat at inn" : "Rest at inn",
             Math.Max(0, tour.ResumeAt - Elapsed), Available, Finish);
         if (!CanUse(w, stop.Seat, action)) return false;
-        Uses[w] = new(stop.Seat, action); Locked.Add(stop.Seat);
+        Uses[w] = new(stop.Seat, action); ReserveSite(stop.Seat);
         return AdvanceUse(w, 0);
     }
 
     static int TileGap(Cell a, Cell b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
 
     Cell SettlementFocus() => Objects.Where(p => Data.Items.GetValueOrDefault(p.Value)?.Layer != null)
-        .Select(p => p.Key).Where(c => !interiors.ContainsKey(c))
-        .OrderBy(c => TileGap(c, MapCenter)).ThenBy(c => c.Y).ThenBy(c => c.X)
-        .Cast<Cell?>().FirstOrDefault() ?? MapCenter;
+        .Select(p => p.Key).Where(c => !interiors.ContainsKey(c) && !Unclaimed.Contains(c))
+        .OrderBy(c => TileGap(c, Starter)).ThenBy(c => c.Y).ThenBy(c => c.X)
+        .Cast<Cell?>().FirstOrDefault() ?? Starter;
 
     Cell? VisitorEntrance(Random rng)
     {

@@ -29,7 +29,7 @@ public partial class Main
     void TargetSite(Cell c)
     {
         Locate(c);
-        if (LocalActor.Near(c)) Interact(c);
+        if (world.NearSite(LocalActor, c)) Interact(c);
     }
 
     void Paint(Cell c)

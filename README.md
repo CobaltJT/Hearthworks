@@ -58,7 +58,7 @@ Press **H** for Society. **M** returns to the settlement pages. You can also swi
 - The Society block in catalog.json defines careers, timing and initial grants. The town starts with 500 integer crowns, the founder with 80, residents with zero. These grants are the only issuance, including on migration. There is no retirement or debt. Accounts lets the player donate five crowns to the treasury or give them to a nearby resident. Stalls, wages and building commissions share the treasury. Journal retains 100 recent entries while account totals persist. Missed offers count unsuccessful evaluations rather than unique customers.
 - Goals are reconsidered at idle boundaries roughly every four game seconds. Personal commitments last six seconds and paid careers normally last at least 90. Urgent needs preempt jobs. Search is local and bounded, including up to 12 stalls, 20 posted goods per stall, 24 openings and a rotating window of eight social candidates. Failed visits release their counter and back off. A resident may miss offers outside these limits.
 - Housing and employment preferences influence choices without overriding disabled work categories. Proposals are limited to one outstanding request per resident and 24 overall. Automatic initiatives currently cover bedroom chairs and workplace storage. Staffing, opening and restocking town stalls and larger building plans remain player decisions. No continuous free-form planning or private business simulation is included.
-- Save version 3 persists personal effects, commitments, careers, households, rights, accounts, prices, relationships, proposals and Council policy. In-flight routes and reservations are reconstructed from durable state. Unfinished actions do not earn pay. Version 1 and 2 saves receive the default economy and character settings on migration. Save again to write version 5.
+- Save version 3 persists personal effects, commitments, careers, households, rights, accounts, prices, relationships, proposals and Council policy. In-flight routes and reservations are reconstructed from durable state. Unfinished actions do not earn pay. Version 1 and 2 saves receive the default economy and character settings on migration. Save again to write version 6.
 
 ## Stage 3 quick start
 
@@ -97,6 +97,7 @@ The default game starts on seed 231. Use N to adjust the seed and confirm a repl
 | C / Esc | Open crafting / cancel the current player action and exit placement |
 | Click recipe | Make one batch. Hold Shift to queue five. Stay near the required station |
 | B / P | Open construction planning. Choose a part and click the map to place a free blueprint |
+| Q | Rotate the selected rectangular building plan 90° in planning mode |
 | Right click while planning | Cancel a blueprint or recover a completed structure (within reach) |
 | G | Mark or unmark a nearby harvest target for workers |
 | T | Inspect settlement statistics, residents, jobs, orders, stock, rooms and locks |
@@ -104,13 +105,13 @@ The default game starts on seed 231. Use N to adjust the seed and confirm a repl
 | Space / F | Pause or resume / toggle 1× and 4× simulation speed |
 | F5 / F9 | Save / load the single local slot in user://settlement.json |
 
-Use **More**, **Recipes**, **More parts** and **More items** to cycle through pages. Player reach is 2.6 tiles. Doors are initially open and always enclose rooms. Press E while highlighted or click to toggle passage. Keep the doorway clear.
+Use **More**, **Recipes**, **More parts** and **More items** to cycle through pages. Player reach is 2.6 tiles from a target tile. Beds occupy 1×2 tiles and workbenches 2×1 by default; rotate them with Q. Either tile can be used to interact with the same object. Doors are initially open and always enclose rooms. Press E while highlighted or click to toggle passage. Keep the doorway clear.
 
 ## First settlement
 
 1. Harvest five trees and a berry bush. Face a nearby resource and press E (or click it), then wait for the gather timer; Esc cancels without collecting it. Trees and deposits take longer than berries. There is a tree two tiles west of spawn and a bush four tiles north. Craft a workbench, press B, click a tile to plan it, approach the plan and press E to install it.
-2. Stand beside the workbench. Press C and craft 14 batches of planks. Save planks for seven walls and one door, and craft a bed and a chest. Walls, doors and floors no longer require a separate crafting step.
-3. Plan a 3×3 ring with a door centered on one side and a bed in the middle, then approach and build each plan with E. Construction takes time; the ring shows progress. Stand in the doorway to reach the rear corners. Floors are optional. Check the bedroom with R.
+2. Stand beside the workbench. Press C and craft 19 batches of planks. Save planks for thirteen walls and one door, and craft a bed and a chest. Walls, doors and floors no longer require a separate crafting step.
+3. Plan a 5×4 ring with a door centered on a long side and a 1×2 bed along one interior side, then approach and build each plan with E. Construction takes time; the ring shows progress. Keep a free adjacent tile along the bed and a clear route to the door. Floors are optional. Check the bedroom with R.
 4. Plan and install the chest outside near the bench. Press Esc and interact with the chest. Store berries and at least 12 wood. Shift moves up to ten units. Keep some food in your pack and eat when nutrition is low. To attract visitors sooner, build a separate inn with a counter, an adjacent chair, a barrel and a shared food chest. Keep the door open and verify that V reports Inns 1. Keep food in stock and continue gathering while you wait; when a Free Marches visitor arrives, use V to locate them and invite them nearby. Each new resident needs a free bed and two food units per prospective resident including existing residents. Keep an accessible adjacent tile beside each bed.
 5. Click the bench. Select Planks, Maintain stock and 20, then Apply order. Watch deliveries under T. At 20 stored planks, take four and watch production resume. G can mark more trees and bushes in advance.
 6. Build a woodshop (four wood and one stone), then request two beds at the bench with Make once and Auto dependencies enabled. The bench or woodshop can supply missing planks. The woodshop also makes chips. Keep space for all outputs.
@@ -127,6 +128,8 @@ Use **More**, **Recipes**, **More parts** and **More items** to cycle through pa
 
 ## Architecture and tradeoffs
 
+New settlements occupy an 88×68 map; terrain and natural resources form irregular groves and rocky formations with broad open areas between them. The 44-pixel building tile scale is unchanged.
+
 The Godot scene handles input, drawing and file access. Model/ is engine-independent C#. The World partial files coordinate the live grid, shared actor actions and timestep. RoomDetector flood-fills four-connected cells. Route finds cardinal paths to adjacent interaction tiles. Actors can overlap and player reach ignores line of sight.
 
 The model registers manually controlled actors separately from AI residents and guests. Every actor has its own persistent ID, inventory, profile and needs. Player-originated model actions take the actual actor as an argument; manual crafting and interactions are per actor and use the same site reservations as AI jobs. The founder remains the first controlled actor for single-player startup, the developer console and legacy saves. The Godot frontend still controls only that actor. This is a local simulation refactor, not a network protocol, a multiplayer UI or a multiplayer permission model.
@@ -135,7 +138,7 @@ Interaction definitions combine availability, range, time, optional tools, costs
 
 The planner derives one batch at a time from the first output of each recipe. It tracks active and in-transit products and detects cyclic dependencies. Each station accepts one explicit order. Temporary upstream batches are recalculated. Whole batches can overshoot a target. Stocks include isolated chests. A blocked layout or full storage can require player intervention. Mining is finite. Harvest areas and farms require player designation. A full chest or an overly restrictive filter can strand cargo.
 
-The version 2 migration reads version 1 as a fixed meadow, supplies default character profiles and adds farming priority to old four-role arrays. New saves include terrain, regeneration deadlines, plot supplies, profiles, equipment, ownership and consumption rules. Version 2 identifies structures by tile, workers by GUID and recipes by station type and primary output. Version 5 persists additional controlled actors and keeps the original founder identity for older saves (versions 1–4). Keep those IDs unique. Loading rebuilds rooms and resets incomplete actions, paths and reservations. Unfinished crafts have not consumed inputs. Carried goods and buffered materials persist. Saving replaces the previous slot.
+The version 2 migration reads version 1 as a fixed meadow, supplies default character profiles and adds farming priority to old four-role arrays. New saves include terrain, regeneration deadlines, plot supplies, profiles, equipment, ownership and consumption rules. Version 2 identifies structures by tile, workers by GUID and recipes by station type and primary output. Version 5 persists additional controlled actors and keeps the original founder identity for earlier saves. Version 6 stores map bounds, object and blueprint footprints, and rotation. Existing 1×1 beds and benches from versions 1–5 remain as they were until rebuilt, to avoid overlapping walls or other structures. Older maps expand without replacing the existing settlement. Keep those IDs unique. Loading rebuilds rooms and resets incomplete actions, paths and reservations. Unfinished crafts have not consumed inputs. Carried goods and buffered materials persist. Saving replaces the previous slot.
 
 ## Verification
 

@@ -10,7 +10,7 @@ public class Proposal
     public Guid Sponsor;
     public Cell Site;
     public string Item = "", Benefit = "";
-    public int Fee;
+    public int Fee, Rotation;
     public bool Approved;
     public Cell? Commission;
 }
@@ -18,7 +18,7 @@ public partial class World
 {
     public List<Proposal> Petitions = new();
     public string ProjectError = "";
-    bool Vacant(Cell c) => Inside(c) && At(c) == null && !Plans.ContainsKey(c) && !Fields.ContainsKey(c) && Ground(c) != "water" && !Locked.Contains(c);
+    bool Vacant(Cell c) => Inside(c) && At(c) == null && PlanAt(c) == null && !Fields.ContainsKey(c) && Ground(c) != "water" && !Locked.Contains(c);
     bool Material(string id, out Cell? shop)
     {
         shop = null;
@@ -43,7 +43,7 @@ public partial class World
         if (w.Bed is Cell b && Rooms.FirstOrDefault(r => r.Cells.Contains(b)) is Room room &&
             !room.Contents.ContainsValue("chair") && !Petitions.Any(p => room.Cells.Contains(p.Site) && p.Item == "chair"))
         {
-            foreach (var c in room.Cells.Where(c => Vacant(c) && FreeSite(c, "chair")).OrderByDescending(site => May(w, site, Permit.Modify)).Take(8))
+            foreach (var c in room.Cells.Where(c => Vacant(c) && FreeSite(c, "chair", FootprintSize("chair"))).OrderByDescending(site => May(w, site, Permit.Modify)).Take(8))
             {
                 if (!Propose(w, c, "chair", 3, "Improve bedroom comfort")) continue;
                 if (May(w, c, Permit.Modify)) Approve(Petitions.Last());
@@ -52,7 +52,7 @@ public partial class World
         }
         if (w.Mind.Workplace is Cell site && !Chests.Keys.Any(c => Shared(c) && Vector2.Distance(c.Center, site.Center) < 3) &&
             !Petitions.Any(p => p.Item == "chest" && Vector2.Distance(p.Site.Center, site.Center) < 4))
-            foreach (var c in site.Neighbors().Where(Vacant))
+            foreach (var c in ApproachTiles(site).Where(Vacant))
                 if (Propose(w, c, "chest", 5, "Shorter workshop deliveries")) return;
     }
 
@@ -64,10 +64,10 @@ public partial class World
         w.Mind.Note(Elapsed, "Requested " + item);
         return true;
     }
-    public bool Commission(Actor actor, Cell c, string id)
+    public bool Commission(Actor actor, Cell c, string id, int rotation = 0)
     {
-        if (Petitions.Count >= 24 || !CanPlan(actor, c, id) || Petitions.Any(p => p.Site == c) || Data.Items[id].Layer == "floor") return false;
-        var request = new Proposal { Site = c, Item = id, Sponsor = TownId, Fee = 4, Benefit = "Public facilities" };
+        if (Petitions.Count >= 24 || !CanPlan(actor, c, id, rotation) || Petitions.Any(p => PlacementTiles(c, id, rotation).Intersect(PlacementTiles(p.Site, p.Item, p.Rotation)).Any()) || Data.Items[id].Layer == "floor") return false;
+        var request = new Proposal { Site = c, Item = id, Rotation = rotation & 3, Sponsor = TownId, Fee = 4, Benefit = "Public facilities" };
         Petitions.Add(request);
         if (Approve(request)) return true;
         Petitions.Remove(request);
@@ -84,7 +84,7 @@ public partial class World
     {
         var c = alternate ?? p.Site;
         ProjectError = "Site unavailable";
-        if (p.Approved || !Petitions.Contains(p) || !Vacant(c) || Petitions.Any(other => other != p && other.Site == c)) return false;
+        if (p.Approved || !Petitions.Contains(p) || !PlacementTiles(c, p.Item, p.Rotation).All(Vacant) || Petitions.Any(other => other != p && PlacementTiles(c, p.Item, p.Rotation).Intersect(PlacementTiles(other.Site, other.Item, other.Rotation)).Any())) return false;
         ProjectError = "Budget or funds insufficient";
         if (p.Fee > Policy.Budget || AvailableFunds < p.Fee) return false;
         ProjectError = "Supply " + p.Item + " or free a station";
@@ -96,7 +96,7 @@ public partial class World
             p.Commission = station;
         }
         p.Site = c; p.Approved = true;
-        Plans.Add(c, NewPlan(p.Item));
+        Plans.Add(c, NewPlan(p.Item, p.Rotation));
         ProjectError = "";
         return true;
     }

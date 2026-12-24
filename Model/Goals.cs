@@ -113,7 +113,7 @@ public partial class World
     void EndIntent(Worker w, string? failure = null)
     {
         if (w.Intent == null) return;
-        if (w.Intent.Choice.Partner == null && w.Intent.Choice.Site is Cell c) Locked.Remove(c);
+        if (w.Intent.Choice.Partner == null && w.Intent.Choice.Site is Cell c) ReleaseSite(c);
         w.Mind.LastFailure = failure ?? "";
         if (failure != null) w.Mind.FailedUntil = Elapsed + Data.Society.Retry;
         w.Mind.Note(Elapsed, failure ?? "Completed " + w.Mind.Goal);

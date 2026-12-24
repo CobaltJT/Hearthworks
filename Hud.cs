@@ -27,17 +27,17 @@ public partial class Main
         }
         if (tab == "Build") return $"Plan {NameOf(selected)}   ·   click tile   ·   E builds nearby plan";
         if (Mouse.X >= 928) return "E  Interact   C  Craft   B  Plan   T  Town";
-        if (world.Plans.TryGetValue(Target, out var plan)) return $"Build {NameOf(plan.Item)} · {BuildMaterials(plan.Item)} · {world.BuildSeconds(plan.Item):0.#}s";
+        if (world.PlanAt(Target) is Blueprint plan) return $"Build {NameOf(plan.Item)} · {BuildMaterials(plan.Item)} · {world.BuildSeconds(plan.Item):0.#}s";
         if (tab == "Manage" && section == "Land") return $"{world.Ground(Target)}  {XY(Target)}   {paint}   " + (corner == null ? "Select start" : "Select end");
         if (world.Fields.TryGetValue(Target, out var field)) return $"{field.Crop}   {world.FarmAction(field)}   stage {world.Stage(field)}";
         if (world.Natural(Target)) return "Gather " + world.At(Target) + "   ·   Tool " + (world.Data.Resources[world.At(Target)!].Tool ?? "optional");
         var id = world.At(Target);
         if (world.IsStation(id)) return "Click for orders   ·   C to craft nearby";
-        if (id != null && !LocalActor.Near(Target)) return "Walk closer with WASD";
+        if (id != null && !world.NearSite(LocalActor, Target)) return "Walk closer with WASD";
         return id switch
         {
             "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
-            "chair" or "seat" or "door" or "bed" => world.Actions(LocalActor, Target).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
+            "chair" or "seat" or "door" or "bed" => world.Actions(LocalActor, world.ResolveSite(Target)).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
             "chest" => "Click to open storage",
             _ => "WASD walk   Shift run   E interact   I actions   P plans"
         };
@@ -122,12 +122,16 @@ public partial class Main
                 foreach (var (id, item) in world.Data.Items.Where(p => p.Value.Layer != null).Skip(buildPage * 6).Take(6))
                 {
                     int yPlan = 294 + row++ * 54;
-                    Button(950, yPlan, 311, $"{item.Name}   ·   {world.BuildSeconds(id):0.#}s", () => selected = id, id == selected, 32);
+                    var size = world.FootprintSize(id, id == selected ? planRotation : 0);
+                    Button(950, yPlan, 311, $"{item.Name}   ·   {size.X}×{size.Y}   ·   {world.BuildSeconds(id):0.#}s", () => { selected = id; planRotation = 0; }, id == selected, 32);
                     bool stocked = world.BuildCost(id).All(p => Bag[p.Key] >= p.Value);
                     TextAt(960, yPlan + 48, BuildMaterials(id), 13, stocked ? Gold : Muted);
                 }
-                TextAt(950, 650, $"Plan: {NameOf(selected)} • click tile", 15);
-                TextAt(950, 678, "Approach a plan and press E to build.", 15, Gold);
+                var currentSize = world.FootprintSize(selected, planRotation);
+                if (currentSize.X != currentSize.Y)
+                    Button(950, 635, 311, $"Q   Rotate {currentSize.X}×{currentSize.Y}   •   {planRotation * 90}°", RotatePlan, height: 34);
+                else TextAt(950, 650, $"Plan: {NameOf(selected)} • click tile", 15);
+                TextAt(950, 691, "Approach a plan and press E to build.", 15, Gold);
                 TextAt(950, 716, "Right click cancels or recovers.", 15, Muted);
                 TextAt(950, 742, "Floors are optional.", 15, Muted);
                 TextAt(950, 768, "Esc returns to interaction.", 15, Muted);

@@ -39,11 +39,19 @@ public partial class Main
             SetDoor(horizontalDoor, new(16, 19), "Open");
             SetDoor(verticalDoor, new(20, 22), "Open");
             var wallCells = world.Objects.Where(o => o.Value == "wall").Select(o => o.Key).ToArray();
-            foreach (var wall in wallCells)
+            // The art fixture swaps all walls at once. Use a temporary empty
+            // pack for recovered planks without changing the displayed pack.
+            var originalPack = LocalActor.Bag;
+            LocalActor.Bag = new Inventory(160);
+            try
             {
-                world.Command($"demolish {wall.X} {wall.Y}");
-                world.Command($"place brick {wall.X} {wall.Y}");
+                foreach (var wall in wallCells)
+                {
+                    world.Command($"demolish {wall.X} {wall.Y}");
+                    world.Command($"place brick {wall.X} {wall.Y}");
+                }
             }
+            finally { LocalActor.Bag = originalPack; }
             await CapturePair("stone-");
             GD.Print("Verified open and closed doors in both orientations, with wood and stone walls.");
             GetTree().Quit();
@@ -243,6 +251,47 @@ public partial class Main
             float y = -h + 7 + i * 6 + k % 3;
             ArtRect(p, x, y, 7 + k % 8, 1, mark);
         }
+    }
+
+    // Draw the two-cell furniture as one object. Rotate the geometry rather
+    // than repeating sprites or leaving a visually empty blocked tile.
+    void DrawSizedFurniture(V anchor, string id, Cell size, int rotation)
+    {
+        V center = anchor + new V((size.X - 1) * Tile / 2, (size.Y - 1) * Tile / 2);
+        DrawSetTransform(center, rotation * Mathf.Pi / 2, V.One);
+        void R(float x, float y, float w, float h, string col) => ArtRect(V.Zero, x, y, w, h, col);
+        void L(float ax, float ay, float bx, float by, string col, float w = 1) => ArtStroke(V.Zero, ax, ay, bx, by, col, w);
+        if (id == "bed")
+        {
+            // 1 × 2 base: timber frame fills the reserved footprint.
+            R(-21, -43, 42, 86, "543a34");
+            R(-18, -40, 36, 80, "9e6d4e");
+            R(-17, -35, 34, 69, "c1aa84");
+            R(-15, -33, 30, 19, "eee1bc");
+            R(-11, -30, 22, 12, "fff2d6");
+            R(-16, -12, 32, 47, "3f6662");
+            R(-16, -12, 32, 6, "8eb19a");
+            R(-14, 24, 28, 4, "769882");
+            L(-13, 30, 13, 30, "b6bf9a");
+            R(-21, -43, 42, 7, "87563f"); R(-19, -42, 38, 2, "c4986a");
+            R(-21, 35, 42, 8, "87563f"); R(-19, 35, 38, 2, "d2a06c");
+        }
+        else
+        {
+            // 2 × 1 base: broad bench top with braces and recognizable tools.
+            R(-43, -21, 86, 42, "523929");
+            R(-39, -18, 78, 35, "80543b");
+            R(-39, 3, 5, 16, "523929"); R(34, 3, 5, 16, "523929");
+            R(-43, -20, 86, 25, "bd8c61");
+            for (int y = -17; y < 5; y += 7) L(-41, y, 41, y, "956846");
+            R(-43, 4, 86, 5, "e0b27a"); R(-42, 9, 84, 5, "80543b");
+            R(-33, -16, 23, 12, "9b704b"); R(-31, -14, 19, 8, "d8b381");
+            R(-4, -15, 5, 19, "684834"); R(-10, -17, 17, 6, "596266");
+            R(13, -11, 23, 8, "d5bc8d"); R(31, -10, 5, 6, "615243");
+            L(11, -14, 29, -14, "755135");
+            R(-41, 12, 7, 8, "65452f"); R(34, 12, 7, 8, "65452f");
+        }
+        DrawSetTransform(V.Zero, 0, V.One);
     }
 
     bool PreviewObject(V p, string id, Cell cell)

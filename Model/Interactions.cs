@@ -20,6 +20,7 @@ public partial class World
     public Dictionary<string, List<Func<Actor, Cell, Interaction>>> ExtraActions = new();
     public IEnumerable<Interaction> Actions(Actor a, Cell c)
     {
+        c = IsControlled(a) ? ResolveSite(c) : AnchorAt(c);
         if (IsControlled(a) && Plans.TryGetValue(c, out var plan))
         {
             yield return BuildAction(a, c, plan);
@@ -61,18 +62,19 @@ public partial class World
     }
     public int Eaten;
     public bool CanUse(Actor actor, Cell site, Interaction action) =>
-        (action.Portable || (action.Name.StartsWith("Build ") ? May(actor, site, Permit.Modify) : Access(actor, site)) && System.Numerics.Vector2.Distance(actor.Position, site.Center) <= action.Reach) &&
+        (action.Portable || (action.Name.StartsWith("Build ") ? May(actor, site, Permit.Modify) : Access(actor, site)) && NearSite(actor, site, action.Reach)) &&
         (action.Tools == null || actor.Bag.Has(action.Tools)) &&
         (action.Cost == null || actor.Bag.Has(action.Cost)) &&
         actor.Bag.Free + (action.Cost?.Values.Sum() ?? 0) >= (action.Yield?.Values.Sum() ?? 0) && action.Available();
 
     public bool Begin(Actor a, Cell c, string name)
     {
-        if (!IsPresent(a) || a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || Locked.Contains(c) || CraftFor(a) != null) return false;
+        c = name.StartsWith("Build ") ? PlanAnchorAt(c) : AnchorAt(c);
+        if (!IsPresent(a) || a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || SiteLocked(c) || CraftFor(a) != null) return false;
         var op = Actions(a, c).FirstOrDefault(x => x.Name == name);
         if (op == null || !CanUse(a, c, op)) return false;
         Uses[a] = new(c, op);
-        if (op.Exclusive) Locked.Add(c);
+        if (op.Exclusive) ReserveSite(c);
         return AdvanceUse(a, 0);
     }
     public const float MealSeconds = 15;
@@ -91,7 +93,7 @@ public partial class World
     public void Cancel(Actor a)
     {
         CancelCraft(a);
-        if (Uses.Remove(a, out var use) && use.Action.Exclusive) Locked.Remove(use.Site);
+        if (Uses.Remove(a, out var use) && use.Action.Exclusive) ReleaseSite(use.Site);
     }
     bool AdvanceUse(Actor a, float dt)
     {

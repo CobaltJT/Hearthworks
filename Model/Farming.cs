@@ -19,7 +19,7 @@ public partial class World
     public Dictionary<Cell, Plot> Fields = new();
     public bool Designate(Cell c, string crop)
     {
-        if (!Inside(c) || At(c) != null || Floors.Contains(c) || Plans.ContainsKey(c) || !Data.Crops.TryGetValue(crop, out var spec)
+        if (!Inside(c) || At(c) != null || Floors.Contains(c) || PlanAt(c) != null || !Data.Crops.TryGetValue(crop, out var spec)
             || Ground(c) != spec.Terrain) return false;
         return Fields.TryAdd(c, new() { Crop = crop });
     }

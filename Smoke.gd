@@ -58,13 +58,18 @@ func run():
     click(1100, 220)
     await process_frame
     await process_frame
+    key(KEY_Q)
     click(420, 356)
     if game.PackCount("bench") != 1 or game.ActiveProgress() >= 0:
         return fail("Planning consumed a part or started work")
+    # Rotated workbench covers the second tile directly below its anchor.
+    click(420, 400)
+    if not game.ActivePrompt().contains("unoccupied"):
+        return fail("Rotated footprint must reserve both planning tiles")
     key(KEY_ESCAPE)
-    click(420, 356)
+    click(420, 400)
     if game.PackCount("bench") != 1 or game.ActiveProgress() < 0:
-        return fail("Construction did not begin as timed work")
+        return fail("Clicking secondary blueprint tile did not begin timed construction")
     await create_timer(0.15).timeout
     if game.PackCount("bench") != 1 or game.ActiveProgress() <= 0 or game.ActiveProgress() >= 1:
         return fail("Build ring progress")
@@ -72,14 +77,20 @@ func run():
     await create_timer(0.8).timeout
     if game.PackCount("bench") != 1 or game.ActiveProgress() >= 0:
         return fail("Cancelled construction consumed part")
-    click(420, 356)
+    click(420, 400)
     if not await wait_for_bench(0):
         return fail("Construction did not finish")
+    click(420, 400)
+    if game.ActivePanel() != "Orders":
+        return fail("Secondary built tile should open the same bench")
     key(KEY_B)
+    click(420, 400, MOUSE_BUTTON_RIGHT)
+    if game.PackCount("bench") != 1:
+        return fail("Demolition via secondary tile")
     click(420, 356, MOUSE_BUTTON_RIGHT)
     if game.PackCount("bench") != 1:
-        return fail("Demolition")
-    print("PASS timed and cancelled harvest, craft menu, free plan, timed/cancelled construction and demolition")
+        return fail("Demolition must recover the multi-cell object exactly once")
+    print("PASS timed and cancelled harvest, craft menu, rotated two-cell plan, timed/cancelled construction and secondary-tile demolition")
     if "--check-save" in OS.get_cmdline_user_args():
         if FileAccess.file_exists("user://settlement.json"):
             return fail("Use a fresh test data directory")
@@ -155,7 +166,7 @@ func run():
                 click(995, 285)
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
-        if snapshot.Version != 5 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
+        if snapshot.Version != 6 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
             return fail("Job offer and council mode")
         key(KEY_F9)
         print("PASS society pages, employment offer and council policy")

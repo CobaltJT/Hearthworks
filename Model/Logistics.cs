@@ -26,19 +26,21 @@ public partial class World
     public int RoomFor(Cell c, string id) => Policies[c].Room(Chests[c], id);
     public bool SetLimit(Actor actor, Cell c, string id, int limit)
     {
-        if (!IsControlled(actor) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
+        c = AnchorAt(c);
+        if (!IsControlled(actor) || !Access(actor, c) || !NearObject(actor, c) || Locked.Contains(c) || !Policies.ContainsKey(c) || limit < 0) return false;
         Policies[c].Limits[id] = limit; return true;
     }
 
     public bool Transfer(Actor actor, Cell c, string id, bool deposit, int n)
     {
-        if (!IsControlled(actor) || Shops.ContainsKey(c) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
+        if (!IsControlled(actor) || Shops.ContainsKey(c) || !Access(actor, c) || !NearObject(actor, c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
         return deposit ? RoomFor(c, id) >= n && actor.Bag.Transfer(chest, id, n) : chest.Transfer(actor.Bag, id, n);
     }
 
     public bool Unload(Actor actor, Cell c)
     {
-        if (!IsControlled(actor) || !Access(actor, c) || !actor.Near(c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
+        c = AnchorAt(c);
+        if (!IsControlled(actor) || !Access(actor, c) || !NearObject(actor, c) || Locked.Contains(c) || !Stations.TryGetValue(c, out var station)) return false;
         foreach (var bag in new[] { station.Output, station.Input })
             foreach (var (id, n) in bag.Items.ToArray())
                 if (bag.Transfer(actor.Bag, id, System.Math.Min(n, actor.Bag.Free))) return true;

@@ -58,20 +58,25 @@ public partial class World
             Require(plan.Materials.Capacity == cost.Values.Sum() && plan.Materials.Items.All(p =>
                 cost.ContainsKey(p.Key) && p.Value <= cost[p.Key]), "invalid blueprint supplies");
         }
+        var occupiedTiles = new HashSet<Cell>();
+        Require(Objects.Keys.All(anchor => ObjectTiles(anchor).All(tile => Inside(tile) && occupiedTiles.Add(tile))), "overlapping or out-of-bounds object footprint");
+        var plannedTiles = new HashSet<Cell>();
+        Require(Plans.Keys.All(anchor => PlanTiles(anchor).All(tile => Inside(tile) && plannedTiles.Add(tile))), "overlapping or out-of-bounds plans");
         var claims = new HashSet<Cell>();
+        bool Claim(Cell site) => SiteTiles(site).All(claims.Add);
         foreach (var w in workers)
         {
             if (w.Job != null)
             {
-                Require(Residents.Contains(w) && w.Step != Step.Idle && claims.Add(w.Target) && (w.Target == w.Store || claims.Add(w.Store)), "duplicate job claim");
+                Require(Residents.Contains(w) && w.Step != Step.Idle && SiteTiles(w.Target).Concat(SiteTiles(w.Store)).Distinct().All(claims.Add), "duplicate job claim");
                 if (w.Step == Step.Deliver) Require(w.Bag[w.Job.Item] >= w.Job.Count, "missing cargo");
             }
-            if (w.Intent?.Choice is { Partner: null, Site: Cell site }) Require(claims.Add(site), "duplicate counter claim");
+            if (w.Intent?.Choice is { Partner: null, Site: Cell site }) Require(Claim(site), "duplicate counter claim");
         }
-        foreach (var (a, use) in Uses) Require(actors.Contains(a) && (!use.Action.Exclusive || claims.Add(use.Site)), "obsolete interaction");
+        foreach (var (a, use) in Uses) Require(actors.Contains(a) && (!use.Action.Exclusive || Claim(use.Site)), "obsolete interaction");
         foreach (var (actor, craft) in crafts)
             Require(IsControlled(actor) && !Uses.ContainsKey(actor) &&
-                (craft.Station is not Cell site || claims.Add(site)), "obsolete craft or duplicate station claim");
+                (craft.Station is not Cell site || Claim(site)), "obsolete craft or duplicate station claim");
         Require(claims.SetEquals(Locked), "orphan or missing reservation");
     }
 }

@@ -201,7 +201,7 @@ public partial class Main
     {
         Row(310, "Choose tile for public " + NameOf(selected), () => { commission = null; choosingSite = true; });
         Note(375, commission is Cell target ? "Site   " + XY(target) : "Select a part with B, then a map tile.");
-        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected), "Check proximity, budget and supply"));
+        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected, planRotation), "Check proximity, budget and supply"));
         if (world.Petitions.Count == 0) { Note(485, "No requests yet"); return; }
         Browse(world.Petitions.Count, "Project");
         var p = world.Petitions[index];

@@ -17,7 +17,7 @@ static class SocietyChecks
     static void Put(World w, Cell c, string item)
     {
         foreach (var (material, count) in w.BuildCost(item)) Check(w.Founder.Bag.Add(material, count), "fixture material");
-        Check(w.Place(w.Founder, c, item), "Install " + item + " " + c);
+        Check(w.Place(w.Founder, c, item, legacy: true), "Install " + item + " " + c);
     }
     static void Audit(World w)
     {

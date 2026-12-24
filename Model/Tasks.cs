@@ -30,6 +30,7 @@ public partial class World
     public Cell? Route(Cell from, Cell target, Stack<Cell>? trail = null, bool exact = false)
     {
         using var sample = Metrics.Navigate.Measure();
+        var approaches = exact ? null : ApproachTiles(target).ToHashSet();
         var queue = new Queue<Cell>();
         var previous = new Dictionary<Cell, Cell> { { from, from } };
         queue.Enqueue(from);
@@ -45,10 +46,9 @@ public partial class World
         }
         while (queue.TryDequeue(out var c))
         {
-            if (exact && c == target) return FirstStep(c);
+            if (exact ? c == target : approaches!.Contains(c) && Open(c)) return FirstStep(c);
             foreach (var n in c.Neighbors())
             {
-                if (!exact && n == target) return FirstStep(c);
                 if (Open(n) && previous.TryAdd(n, c)) queue.Enqueue(n);
             }
         }
@@ -87,8 +87,8 @@ public partial class World
     void Release(Worker w)
     {
         w.Due = 0;
-        Locked.Remove(w.Target);
-        Locked.Remove(w.Store);
+        ReleaseSite(w.Target);
+        ReleaseSite(w.Store);
         w.Job = null;
         w.Step = Step.Idle;
         w.Action = null;
@@ -114,13 +114,13 @@ public partial class World
         float Score(Job j) => w.Priority(j.Role) * 50 + (j.Role == w.Stats.Favorite ? 9 : 0) + Speed(w, j.Role) * 10 + ProfessionalFit(w, j) + j.Bonus -
             Vector2.Distance(w.Position, j.From.Center) - Vector2.Distance(j.From.Center, j.To.Center);
         w.Reason = "Idle"; w.Failure = ""; w.Score = 0;
-        foreach (var j in candidates.Where(j => !Locked.Contains(j.To) && (cargo || (!Locked.Contains(j.From) && w.Priority(j.Role) > 0))).OrderByDescending(Score))
+        foreach (var j in candidates.Where(j => !SiteLocked(j.To) && (cargo || (!SiteLocked(j.From) && w.Priority(j.Role) > 0))).OrderByDescending(Score))
         {
             if ((Chests.ContainsKey(j.From) && !cargo && !Shared(j.From)) ||
                 (j.Kind == Step.Craft && !Access(w, j.From))) continue;
             if (!cargo && (Vector2.Distance(w.Position, j.From.Center) + Vector2.Distance(j.From.Center, j.To.Center) > TravelLimit))
             { w.Failure = "Trip exceeds distance limit"; continue; }
-            if (Locked.Contains(j.To) || (!cargo && Locked.Contains(j.From))) continue;
+            if (SiteLocked(j.To) || (!cargo && SiteLocked(j.From))) continue;
             if (Route(here, j.To) == null || (!cargo && Route(here, j.From) == null))
             { Log?.Add(Elapsed, "navigationFailure", w, j.Item); w.Failure = "No route to " + j.Item; continue; }
             var resource = j.Kind == Step.Gather ? Data.Resources[At(j.From)!] : null;
@@ -131,8 +131,8 @@ public partial class World
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
             w.Store = j.To;
-            Locked.Add(w.Store);
-            Locked.Add(w.Target);
+            ReserveSite(w.Store);
+            ReserveSite(w.Target);
             w.Step = j.Kind;
             w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priority(j.Role);
             Choose(w, w.Due > 0 ? "Earn wages" : "Practice " + j.Role, w.Reason);
@@ -213,7 +213,7 @@ public partial class World
                     Release(w);
                     break;
                 case Step.Build:
-                    Locked.Remove(j.From);
+                    ReleaseSite(j.From);
                     if (Complete(w, j.From)) Pay(w); else w.Failure = "Occupied construction site";
                     Release(w);
                     break;

@@ -22,17 +22,17 @@ public partial class World
         }
     }
     record Person(Guid Id, Vector2 Position, Pack Bag, float Hunger, float Fatigue, Cell? Bed, int[] Priorities, Profile? Stats = null);
-    record Structure(Cell Site, string Id, Pack? Storage, Policy? Rules, Pack? Input, Pack? Output);
+    record Structure(Cell Site, string Id, Pack? Storage, Policy? Rules, Pack? Input, Pack? Output, Cell? Size = null, int Rotation = 0);
     record Pending(Cell Site, string Product, int Target, int Remaining, bool Maintain, bool Auto, bool Demand = false);
-    record Drawing(Cell Site, string Item, Pack Materials);
+    record Drawing(Cell Site, string Item, Pack Materials, Cell? Size = null, int Rotation = 0);
     record BedOfSoil(Cell Site, Plot Plot, Pack Supply);
     record Region(int? Seed, KeyValuePair<Cell, string>[] Ground, KeyValuePair<Cell, ReturnSite>[] Depleted,
         List<Grove> Groves, BedOfSoil[] Fields, Cell[] Unclaimed, KeyValuePair<Cell, Guid>[] Owners,
-        Dictionary<string, int> Reserve, Dictionary<string, int> Consumed, HashSet<string> Restricted, int TravelLimit);
+        Dictionary<string, int> Reserve, Dictionary<string, int> Consumed, HashSet<string> Restricted, int TravelLimit, int MapWidth = LegacyWidth, int MapHeight = LegacyHeight);
 
     Region RegionState() => new(Seed, Landscape.ToArray(), Depleted.ToArray(), Groves,
         Fields.Select(p => new BedOfSoil(p.Key, p.Value, Pack.Capture(p.Value.Supply))).ToArray(),
-        Unclaimed.ToArray(), Owners.ToArray(), Reserve, Consumed, Restricted, TravelLimit);
+        Unclaimed.ToArray(), Owners.ToArray(), Reserve, Consumed, Restricted, TravelLimit, Width, Height);
 
     record Society(Government Policy, Books Money, List<Grant> Grants, List<Proposal> Projects,
         Opening[] Posts, KeyValuePair<Cell, Stall>[] Markets, Dictionary<Guid, Pack> Effects);
@@ -54,12 +54,12 @@ public partial class World
             Cell c = pair.Key;
             Stations.TryGetValue(c, out var s);
             return new Structure(c, pair.Value, Chests.TryGetValue(c, out var b) ? Pack.Capture(b) : null,
-                Policies.GetValueOrDefault(c), s == null ? null : Pack.Capture(s.Input), s == null ? null : Pack.Capture(s.Output));
+                Policies.GetValueOrDefault(c), s == null ? null : Pack.Capture(s.Input), s == null ? null : Pack.Capture(s.Output), ObjectSize(c), ObjectRotation(c));
         }).ToArray();
         var orders = Orders.Select(p => new Pending(p.Key, p.Value.Recipe.Product, p.Value.Target,
             p.Value.Remaining, p.Value.Maintain, p.Value.Auto, p.Value.ByDemand)).ToArray();
-        var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials))).ToArray();
-        return JsonSerializer.Serialize(new Snapshot(5, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
+        var plans = Plans.Select(p => new Drawing(p.Key, p.Value.Item, Pack.Capture(p.Value.Materials), p.Value.Size, p.Value.Rotation)).ToArray();
+        return JsonSerializer.Serialize(new Snapshot(6, structures, Floors.ToArray(), Closed.ToArray(), Gathering.ToArray(),
             null, Residents.Select(Capture).ToArray(), orders, plans, 0, Elapsed, BusySeconds, PopulationSeconds, Produced, Eaten, RegionState(), SocietyState(),
             new(Visitors.Select(Capture).ToArray(), Visitors.Select(v => Pack.Capture(v.Effects)).ToArray(), Gardens, Reputation, Events, serial, Pack.Capture(LostAndFound),
                 visitProgress, visitRoll, Visitors.Where(v => v.Tour != null).ToDictionary(v => v.Id, v => v.Tour!)), controlledActors.Select(Capture).ToArray()), Options);
@@ -69,7 +69,7 @@ public partial class World
     public static World Load(Catalog catalog, string json)
     {
         var save = JsonSerializer.Deserialize<Snapshot>(json, Options);
-        if (save?.Version is not (1 or 2 or 3 or 4 or 5)) throw new InvalidDataException("Unsupported save version");
+        if (save?.Version is not (1 or 2 or 3 or 4 or 5 or 6)) throw new InvalidDataException("Unsupported save version");
         var w = new World(catalog)
         {
             Floors = new(save.Floors),
@@ -86,6 +86,12 @@ public partial class World
         {
             var c = obj.Site;
             w.Objects.Add(c, obj.Id);
+            // Legacy saves lack dimensions. Keep their 1x1 furniture unchanged,
+            // rather than expanding into occupied cells, walls or actors.
+            var size = save.Version >= 6 ? obj.Size ?? new Cell(1, 1) : new Cell(1, 1);
+            if (size != new Cell(1, 1) && size != w.FootprintSize(obj.Id, obj.Rotation))
+                throw new InvalidDataException("Invalid object footprint");
+            w.RememberFootprint(c, obj.Id, size, obj.Rotation);
             if (obj.Storage != null) { w.Chests[c] = obj.Storage.Restore(); w.Policies[c] = obj.Rules!; }
             if (obj.Input != null) w.Stations[c] = new() { Input = obj.Input.Restore(), Output = obj.Output!.Restore() };
         }
@@ -117,7 +123,10 @@ public partial class World
         }
         foreach (var b in save.Plans)
         {
-            var plan = w.NewPlan(b.Item);
+            var size = save.Version >= 6 ? b.Size ?? new Cell(1, 1) : new Cell(1, 1);
+            if (size != new Cell(1, 1) && size != w.FootprintSize(b.Item, b.Rotation))
+                throw new InvalidDataException("Invalid blueprint footprint");
+            var plan = w.NewPlan(b.Item, save.Version >= 6 ? b.Rotation : 0, size);
             plan.Materials = b.Materials.Restore();
             plan.Materials.Capacity = w.BuildCost(b.Item).Values.Sum();
             w.Plans[b.Site] = plan;
@@ -152,6 +161,20 @@ public partial class World
             foreach (var (a, pack) in state.Guests.Zip(state.Personal))
                 w.Visitors.Add(new(a.Position) { Id = a.Id, Stats = a.Stats!, Bag = a.Bag.Restore(), Effects = pack.Restore(), Hunger = a.Hunger, Fatigue = a.Fatigue, Priorities = a.Priorities, Tour = state.Tours?.GetValueOrDefault(a.Id) });
         }
+        int previousWidth = save.Region?.MapWidth ?? LegacyWidth;
+        int previousHeight = save.Region?.MapHeight ?? LegacyHeight;
+        if (previousWidth is < 1 or > Width || previousHeight is < 1 or > Height)
+            throw new InvalidDataException("Unsupported map bounds");
+        w.ExtendTerrain(previousWidth, previousHeight);
+        if (previousWidth != Width || previousHeight != Height)
+            foreach (var visitor in w.Visitors)
+            {
+                if (visitor.Tour is not VisitorTour tour) continue;
+                // Old exit goals may now lie in the interior of the expanded map.
+                if (tour.Phase == VisitPhase.Leaving) visitor.Tour = null;
+                else if (tour.Inn is InnStop inn)
+                    visitor.Tour = tour with { Inn = inn with { Room = inn.Room / previousWidth * Width + inn.Room % previousWidth } };
+            }
         // Older saves store prebuilt walls/floors/doors as packaged goods.
         // Return their exact original bill of materials, including staged deliveries.
         // Excess goods go to the reclaimable returned-goods inventory, not into oblivion.
@@ -176,6 +199,12 @@ public partial class World
                 station.Prices.Remove(id);
                 station.Requests.Remove(id);
             }
+        var occupiedTiles = new HashSet<Cell>();
+        if (w.Objects.Keys.Any(anchor => w.ObjectTiles(anchor).Any(tile => !Inside(tile) || !occupiedTiles.Add(tile))))
+            throw new InvalidDataException("Overlapping or invalid furniture footprints");
+        var plannedTiles = new HashSet<Cell>();
+        if (w.Plans.Keys.Any(anchor => w.PlanTiles(anchor).Any(tile => !Inside(tile) || !plannedTiles.Add(tile))))
+            throw new InvalidDataException("Overlapping or invalid blueprint footprints");
         if (w.Actors.Select(a => a.Id).Distinct().Count() != w.Actors.Count() || w.Actors.Any(a => a.Id == TownId))
             throw new InvalidDataException("Duplicate or reserved actor identity");
         foreach (var actor in w.controlledActors) w.Money.Get(actor.Id);

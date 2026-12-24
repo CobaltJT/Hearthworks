@@ -22,6 +22,7 @@ public partial class World
     }
     public bool May(Actor a, Cell c, Permit right)
     {
+        c = AnchorAt(c);
         using var sample = Metrics.Rights.Measure();
         if (Unclaimed.Contains(c)) return false;
         var actor = Identity(a);
@@ -33,18 +34,21 @@ public partial class World
     }
     public bool TransferTitle(Actor actor, Cell site, Guid? newOwner)
     {
-        if (!actor.Near(site) || !May(actor, site, Permit.Transfer)) return false;
+        site = AnchorAt(site);
+        if (!NearObject(actor, site) || !May(actor, site, Permit.Transfer)) return false;
         return ChangeTitle(site, newOwner);
     }
     public bool GrantTo(Actor actor, Cell c, Guid holder, Permit rights)
     {
-        if (!IsControlled(actor) || !actor.Near(c) || Locked.Contains(c) || !May(actor, c, Permit.Transfer) || !controlledActors.Any(a => a.Id == holder) && !Residents.Any(w => w.Id == holder)) return false;
+        c = AnchorAt(c);
+        if (!IsControlled(actor) || !NearObject(actor, c) || Locked.Contains(c) || !May(actor, c, Permit.Transfer) || !controlledActors.Any(a => a.Id == holder) && !Residents.Any(w => w.Id == holder)) return false;
         Grants.RemoveAll(g => g.Site == c && g.Holder == holder);
         if (rights != Permit.None) Grants.Add(new(c, holder, rights));
         return true;
     }
     public bool MoveHome(Worker w, Cell bed, bool manual)
     {
+        bed = AnchorAt(bed);
         if (!Beds.Contains(bed) || Residents.Any(a => a != w && a.Bed == bed) || Locked.Contains(bed) ||
             w.Bed is Cell old && Locked.Contains(old) || Route(Cell.At(w.Position), bed) == null) return false;
         Log?.Add(Elapsed, "decision", w, $"Bed {bed.X},{bed.Y} manual={manual}");

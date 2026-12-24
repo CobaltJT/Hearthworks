@@ -83,7 +83,7 @@ static class Runner
             foreach (int seed in seeds)
             {
                 if (cancel) return 130;
-                var setup = new Setup(Opt("scenario") ?? (Opt("test") is string testId ? Cases.Get(testId).Scenario : "starter"), seed, Opt("population") == null ? null : Number("population", 0), Number("width", 44), Number("height", 34), Number("start", 0));
+                var setup = new Setup(Opt("scenario") ?? (Opt("test") is string testId ? Cases.Get(testId).Scenario : "starter"), seed, Opt("population") == null ? null : Number("population", 0), Number("width", World.Width), Number("height", World.Height), Number("start", 0));
                 var directory = Opt("out") ?? "reports";
                 Directory.CreateDirectory(directory);
                 string PathFor(string file) => Path.Combine(directory, (seeds.Length > 1 ? seed + "-" : "") + Path.GetFileName(file));

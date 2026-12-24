@@ -43,9 +43,9 @@ static class ActorChecks
         Check(second.Bag["wood"] == data.Resources["tree"].Count && first.Bag["wood"] == 0 &&
             first.Bag["stone"] == data.Resources["rock"].Count && second.Bag["stone"] == 0, "harvest goes to the acting inventory");
 
-        Cell benchA = new(21, 16), benchB = new(23, 16);
+        Cell benchA = new(20, 16), benchB = new(23, 15);
         Check(first.Bag.Add("bench", 1) && second.Bag.Add("bench", 1) &&
-            world.Place(first, benchA, "bench") && world.Place(second, benchB, "bench"), "two stations");
+            world.Place(first, benchA, "bench") && world.Place(second, benchB, "bench", rotation: 1), "two stations");
         Recipe plank = data.Recipes.First(r => r.Product == "plank");
         Check(first.Bag.Add("wood", 6) && world.Start(first, plank, benchA) &&
             !world.Start(second, plank, benchA) && world.Start(second, plank, benchB), "per-actor craft and station reservation");

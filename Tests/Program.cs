@@ -13,8 +13,10 @@ if (args.Contains("--headless") || args.Contains("--help")) { try { Environment.
 if (args.Contains("--benchmark")) { Benchmark.Run(data); IdentityChecks.Measure(data); return; }
 if (!args.Contains("--profile=fast")) IdentityChecks.Run(data);
 VisitorChecks.Run(data);
+WorldGenerationChecks.Run(data);
 FoodChecks.Run(data);
 BuildChecks.Run(data);
+FootprintChecks.Run(data);
 ActorChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
@@ -122,7 +124,7 @@ Walk(22, 17);
 w.Start(w.Founder, RecipeFor("plank"), bench);
 Check(w.CraftFor(w.Founder) == null, "no phantom workstation");
 Make("bench");
-Check(w.Place(w.Founder, bench, "bench") && !w.Place(w.Founder, bench, "bench"), "bench");
+Check(w.Place(w.Founder, bench, "bench", legacy: true) && !w.Place(w.Founder, bench, "bench", legacy: true), "bench");
 Make("plank", 14);
 
 Make("bed");
@@ -130,7 +132,7 @@ Make("chest");
 
 Console.WriteLine("PASS gathering, movement and timed crafting");
 
-Check(w.Place(w.Founder, bed, "floor") && w.Place(w.Founder, bed, "bed"), "floor under bed");
+Check(w.Place(w.Founder, bed, "floor") && w.Place(w.Founder, bed, "bed", legacy: true), "floor under bed");
 for (int y = 17; y <= 19; y++)
     for (int x = 21; x <= 23; x++)
     {
@@ -209,7 +211,7 @@ for (int x = 21; x <= 24; x++)
             Check(rooms.Place(rooms.Founder, new(x, y), "wall"), "perimeter");
 Check(rooms.Rooms.Single().Label == "Unassigned", "empty");
 rooms.Move(rooms.Founder, new(-.4f, -.4f));
-Check(rooms.Place(rooms.Founder, new(23, 18), "bench") && rooms.Place(rooms.Founder, new(23, 17), "bed"), "furnish");
+Check(rooms.Place(rooms.Founder, new(23, 18), "bench", legacy: true) && rooms.Place(rooms.Founder, new(23, 17), "bed", legacy: true), "furnish");
 Check(rooms.Rooms.Single() is { Bedroom: true, Workshop: true, Size: 4 }, "dual classification");
 Check(rooms.Route(new(22, 17), new(20, 17)) == null, "sealed path");
 Console.WriteLine("PASS multiple room roles and unreachable target");
@@ -218,7 +220,7 @@ var interrupted = new World(data);
 interrupted.Founder.Bag.Add("bench", 1);
 interrupted.Founder.Bag.Add("chest", 1);
 interrupted.Founder.Bag.Add("plank", 8);
-Check(interrupted.Place(interrupted.Founder, bench, "bench") && interrupted.Place(interrupted.Founder, chest, "chest"), "setup");
+Check(interrupted.Place(interrupted.Founder, bench, "bench", legacy: true) && interrupted.Place(interrupted.Founder, chest, "chest"), "setup");
 interrupted.Chests[chest].Add("wood", 1);
 interrupted.Residents.Add(new(new Cell(22, 17).Center));
 interrupted.Configure(interrupted.Founder, bench, plank, 2, true);
@@ -242,7 +244,7 @@ void Sim(World sim, float duration)
 void Put(World sim, Cell cell, string id)
 {
     foreach (var (material, count) in sim.BuildCost(id)) Check(sim.Founder.Bag.Add(material, count), "fixture material");
-    Check(sim.Place(sim.Founder, cell, id), "install " + id);
+    Check(sim.Place(sim.Founder, cell, id, legacy: true), "install " + id);
 }
 var town = new World(data);
 Cell saw = new(23, 16), second = new(24, 17), blue = new(22, 19);

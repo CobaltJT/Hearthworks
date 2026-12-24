@@ -121,13 +121,20 @@ public partial class Main
         var run = lab!;
         if (preview)
         {
-            var layout = Layout.Create(Layout.Names[templateIndex], turns);
+            var layout = Layout.Create(Layout.Names[templateIndex], turns, world.Data);
             var valid = world.FitsLayout(layout, Target);
             foreach (var tile in layout.Tiles())
             {
                 var p = Pos(World.Offset(Target, tile));
                 DrawRect(new(p - new V(21, 21), new V(42, 42)), Ink(valid ? "76d599a0" : "ee7566a0"));
                 if (layout.Parts.TryGetValue(tile, out var id)) TextAt(p.X - 19, p.Y + 4, id, 10, "142829");
+            }
+            foreach (var (part, id) in layout.Parts)
+            {
+                var size = world.FootprintSize(id, layout.RotationAt(part));
+                if (size.X * size.Y <= 1) continue;
+                var bounds = FootprintBounds(World.Offset(Target, part), size).Grow(-1);
+                DrawRect(bounds, Ink("142829"), false, 2);
             }
         }
         Box(18, 18, 520, 62, "17292cf5");

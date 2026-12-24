@@ -17,7 +17,9 @@
     },
     "bench": {
       "Name": "Workbench",
-      "Layer": "object"
+      "Layer": "object",
+      "Width": 2,
+      "Height": 1
     },
     "wall": {
       "Name": "Wall",
@@ -47,6 +49,8 @@
     "bed": {
       "Name": "Bed",
       "Layer": "object",
+      "Width": 1,
+      "Height": 2,
       "Material": "wood",
       "Value": 6,
       "Comfort": 5

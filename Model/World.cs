@@ -33,7 +33,9 @@ public class Actor(Vector2 position)
 
 public partial class World
 {
-    public const int Width = 44, Height = 34;
+    public const int Width = 88, Height = 68;
+    internal const int LegacyWidth = 44, LegacyHeight = 34;
+    internal static readonly Cell Starter = new(22, 17);
     readonly List<Actor> controlledActors = new() { new(new(22.5f, 17.5f)) { Id = Guid.Empty } };
     public Actor Founder => controlledActors[0];
     public IReadOnlyList<Actor> ControlledActors => controlledActors.AsReadOnly();
@@ -53,20 +55,21 @@ public partial class World
         return actor;
     }
     public Dictionary<Cell, string> Objects = new();
-    public string? At(Cell c) => Objects.GetValueOrDefault(c);
+    public string? At(Cell c) => Objects.GetValueOrDefault(AnchorAt(c));
     public static bool Inside(Cell c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
     public bool Open(Cell c) => Inside(c) && Ground(c) != "water" && !Closed.Contains(c) && (At(c) is not string id || Data.Items.GetValueOrDefault(id)?.Walkable == true);
     public World(Catalog data)
     {
         Data = data;
         Issue(TownId, data.Society.Treasury); Issue(Guid.Empty, data.Society.Founder);
-        for (int x = 2; x < Width - 1; x += 3)
-            for (int y = 2; y < Height - 1; y += 3)
+        // Keep the small, deterministic constructor fixture; actual terrain is generated separately.
+        for (int x = 2; x < LegacyWidth - 1; x += 3)
+            for (int y = 2; y < LegacyHeight - 1; y += 3)
                 if (Math.Abs(x - 22) >= 5 || Math.Abs(y - 17) > 4)
                     Objects[new(x, y)] = (x + y) % 5 == 0 ? "rock" : "tree";
         Objects[new(20, 17)] = "tree";
         Objects[new(24, 18)] = "rock";
-        for (int x = 4; x < Width; x += 6) Objects[new(x, 13)] = "bush";
+        for (int x = 4; x < LegacyWidth; x += 6) Objects[new(x, 13)] = "bush";
     }
 
     public static bool Touches(Vector2 v, Cell c) =>

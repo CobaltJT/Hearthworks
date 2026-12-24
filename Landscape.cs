@@ -22,12 +22,32 @@ public partial class Main
     }
     V ActorScreen(Actor actor) =>
         actor is Worker { VisitSeat: Cell seat } ? Pos(seat) + new V(0, 3) : Origin + Screen(actor.Position);
+    Rect2 FootprintBounds(Cell anchor, Cell size) =>
+        new(Pos(anchor) - new V(Tile / 2, Tile / 2), new V(Tile * size.X, Tile * size.Y));
+    Rect2 ActionBounds(Cell site)
+    {
+        if (world.PlanAt(site) != null)
+            return FootprintBounds(world.PlanAnchorAt(site), world.PlanSize(site));
+        return FootprintBounds(world.AnchorAt(site), world.ObjectSize(site));
+    }
+    void PlanOrientation(Rect2 bounds, string id, Cell size, int rotation, string color)
+    {
+        if (size.X * size.Y <= 1) return;
+        // A short line on the head/front edge distinguishes 180° rotations.
+        var normal = new V(0, id == "bed" ? -1 : 1).Rotated(rotation * Mathf.Pi / 2);
+        var half = bounds.Size / 2;
+        var edge = bounds.GetCenter() + normal * (Mathf.Abs(normal.X) * half.X + Mathf.Abs(normal.Y) * half.Y - 5);
+        var cross = normal.Orthogonal() * 13;
+        DrawLine(edge - cross, edge + cross, Ink(color), 3, true);
+    }
     void Landscape()
     {
         Box(0, 0, 928, 800, "314e46");
         var gardenTiles = artPreview ? world.Gardens.SelectMany(g => g.Tiles()).ToHashSet() : null;
-        for (int y = 0; y < World.Height; y++)
-            for (int x = 0; x < World.Width; x++)
+        // The larger map need not redraw thousands of off-screen ground tiles.
+        Cell firstVisible = CellAt(new V(-44, -44)), lastVisible = CellAt(new V(972, 844));
+        for (int y = System.Math.Max(0, firstVisible.Y); y <= System.Math.Min(World.Height - 1, lastVisible.Y); y++)
+            for (int x = System.Math.Max(0, firstVisible.X); x <= System.Math.Min(World.Width - 1, lastVisible.X); x++)
             {
                 Cell c = new(x, y);
                 V p = Pos(c);
@@ -70,9 +90,16 @@ public partial class Main
         foreach (var (cell, id) in world.Objects.OrderBy(o => o.Key.Y))
         {
             V p = Pos(cell);
-            if (p.X < -40 || p.X > 968 || p.Y < -40 || p.Y > 850) continue;
+            Cell size = world.ObjectSize(cell);
+            if (p.X < -40 - Tile * (size.X - 1) || p.X > 968 || p.Y < -40 - Tile * (size.Y - 1) || p.Y > 850) continue;
             void Rect(int x, int y, int w, int h, string col) => Box(p.X + x, p.Y + y, w, h, col);
             void Dot(int x, int y, int r, string col) => DrawCircle(p + new V(x, y), r, Ink(col));
+            if (size.X * size.Y > 1 && (id == "bed" || id == "bench"))
+            {
+                DrawSizedFurniture(p, id, size, world.ObjectRotation(cell));
+                if (world.Orders.ContainsKey(cell)) Dot(16, -17, 5, "ffcf62");
+                continue;
+            }
             if (artPreview && PreviewObject(p, id, cell))
             {
                 if (world.Gathering.Contains(cell) || world.Orders.ContainsKey(cell)) Dot(16, -17, 5, "ffcf62");
@@ -143,9 +170,12 @@ public partial class Main
         }
         foreach (var (site, plan) in world.Plans)
         {
-            var p = Pos(site);
-            DrawRect(new(p - new V(21, 21), new(42, 42)), Ink("19436d99"));
-            DrawRect(new(p - new V(21, 21), new(42, 42)), Ink(plan.Ready ? "ffe698" : "96e6ff"), false, 2);
+            var size = world.PlanSize(site);
+            var bounds = FootprintBounds(site, size).Grow(-1);
+            DrawRect(bounds, Ink("19436d99"));
+            DrawRect(bounds, Ink(plan.Ready ? "ffe698" : "96e6ff"), false, 2);
+            PlanOrientation(bounds, plan.Item, size, plan.Rotation, plan.Ready ? "ffe698" : "96e6ff");
+            var p = bounds.GetCenter();
             TextAt(p.X - 16, p.Y + 4, NameOf(plan.Item)[..3], 13);
         }
         if (debug)
@@ -211,7 +241,8 @@ public partial class Main
         {
             V target = focus.Person is Worker actor ? ActorScreen(actor) : Pos(focus.Cell);
             var extent = focus.Person == null ? 21 : 18;
-            var marker = new Rect2(target - new V(extent, extent), new V(extent * 2, extent * 2));
+            var marker = focus.Person == null ? ActionBounds(focus.Cell).Grow(-1) :
+                new Rect2(target - new V(extent, extent), new V(extent * 2, extent * 2));
             if (focus.Person != null)
             {
                 DrawCircle(target, extent, Ink("182729"), false, 5, true);
@@ -224,18 +255,27 @@ public partial class Main
             }
             // A separate key badge distinguishes the active E target from the
             // mouse's white selection / blue building cursor.
-            V badge = target + new V(extent - 1, -extent + 1);
+            V badge = new(marker.End.X - 1, marker.Position.Y + 1);
             DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("182729"));
             DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("ffda66"), false, 1);
             TextAt(badge.X - 5, badge.Y + 5, "E", 14, "ffda66");
         }
         if (!artCapturing && Mouse.X < 928)
         {
-            var p = Pos(Target);
-            var col = tab != "Build" ? "fff3cd" : (world.CanPlan(LocalActor, Target, selected) ? "96e6ff" : "ff6c5e");
-            DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col + "44"));
-            DrawRect(new(p - new V(22, 22), new(44, 44)), Ink(col), false, 3);
-            if (tab == "Build") TextAt(p.X - 17, p.Y + 5, NameOf(selected)[..3], 14, "182729");
+            bool planning = tab == "Build";
+            var size = world.FootprintSize(selected, planRotation);
+            var bounds = planning ? FootprintBounds(Target, size) : ActionBounds(Target);
+            var col = !planning ? "fff3cd" : (world.CanPlan(LocalActor, Target, selected, planRotation) ? "96e6ff" : "ff6c5e");
+            DrawRect(bounds, Ink(col + "44"));
+            DrawRect(bounds, Ink(col), false, 3);
+            if (planning)
+            {
+                for (int x = 1; x < size.X; x++) DrawLine(bounds.Position + new V(x * Tile, 0), bounds.Position + new V(x * Tile, bounds.Size.Y), Ink(col), 1);
+                for (int y = 1; y < size.Y; y++) DrawLine(bounds.Position + new V(0, y * Tile), bounds.Position + new V(bounds.Size.X, y * Tile), Ink(col), 1);
+                PlanOrientation(bounds, selected, size, planRotation, col);
+                var p = bounds.GetCenter();
+                TextAt(p.X - 17, p.Y + 5, NameOf(selected)[..3], 14, "182729");
+            }
         }
     }
 }

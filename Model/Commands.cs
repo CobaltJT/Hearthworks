@@ -8,7 +8,7 @@ public partial class World
 {
     internal static readonly string[] Help ={
         "visitor faction [race]","resident faction [race]","remove actor","invite actor","move actor x y","set actor stat value","skill actor role value","home actor x y","hire actor x y","goals actor",
-        "items target item delta","clear target","money actor|town delta","place id x y","demolish x y","complete x y","template name x y [turns] [crop]",
+        "items target item delta","clear target","money actor|town delta","place id x y [rotation]","demolish x y","complete x y","template name x y [turns] [crop]",
         "order x y product target [fixed]","supply x y","finish x y","cancel x y","rep faction value","evaluate","arrivals on|off","next faction","shortage","audit"
     };
     void Interrupt(Worker w)
@@ -45,7 +45,7 @@ public partial class World
             if (key.Length == 1) { var actor = Person(key[0]); Need(actor is not Worker { Job: not null }, "Character has reserved cargo"); return actor.Bag; }
             if (key[0] == "personal" && key.Length == 2) return WorkerAt(key[1]).Effects;
             Need(key.Length == 3, "Use chest:x:y, in:x:y or out:x:y");
-            Cell c = new(int.Parse(key[1]), int.Parse(key[2]));
+            Cell c = AnchorAt(new(int.Parse(key[1]), int.Parse(key[2])));
             Need(!Locked.Contains(c), "Reserved");
             return key[0] switch { "chest" => Chests[c], "in" => Stations[c].Input, "out" => Stations[c].Output, _ => throw new ArgumentException("Unknown inventory") };
         }
@@ -131,17 +131,19 @@ public partial class World
             case "template":
                 {
                     Need(Layout.Names.Contains(A(1)), "Unknown template");
-                    Stamp(Layout.Create(A(1), args.Length >= 5 ? N(4) : 0), Site(2), args.Length == 6 ? A(5) : "wheat"); break;
+                    Stamp(Layout.Create(A(1), args.Length >= 5 ? N(4) : 0, Data), Site(2), args.Length == 6 ? A(5) : "wheat"); break;
                 }
             case "place":
                 {
-                    var c = Site(2); string id = A(1);
-                    Need(Data.Items.TryGetValue(id, out var item) && item.Layer != null && !Locked.Contains(c) && !Plans.ContainsKey(c) && FreeSite(c, id), "Blocked placement");
-                    Install(c, id); Log?.Add(Elapsed, "devPlaced", null, id); break;
+                    var c = Site(2); string id = A(1); int rotation = args.Length >= 5 ? N(4, 0, 3) : 0;
+                    var size = FootprintSize(id, rotation);
+                    Need(Data.Items.TryGetValue(id, out var item) && item.Layer != null &&
+                        FootprintTiles(c, size).All(tile => !Locked.Contains(tile) && PlanAt(tile) == null) && FreeSite(c, id, size), "Blocked placement");
+                    Install(c, id, size, rotation); Log?.Add(Elapsed, "devPlaced", null, id); break;
                 }
             case "complete":
                 {
-                    var c = Site(1); var plan = Plans[c]; Need(!Locked.Contains(c) && FreeSite(c, plan.Item), "Blocked blueprint");
+                    var c = PlanAnchorAt(Site(1)); var plan = Plans[c]; Need(!SiteLocked(c) && FreeSite(c, plan.Item, plan.Size), "Blocked blueprint");
                     foreach (var (id, count) in plan.Missing.ToArray()) Change(plan.Materials, id, count);
                     Need(Complete(new Actor(c.Center) { Id = Founder.Id }, c), "Completion failed"); break;
                 }
@@ -157,7 +159,7 @@ public partial class World
             case "supply":
             case "cancel":
                 {
-                    var c = Site(1); var station = Stations[c];
+                    var c = AnchorAt(Site(1)); var station = Stations[c];
                     if (verb == "cancel") { StopAt(c); Orders.Remove(c); break; }
                     Need(!Locked.Contains(c), "Station reserved");
                     if (verb == "order")

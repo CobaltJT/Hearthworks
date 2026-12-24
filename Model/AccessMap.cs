@@ -33,7 +33,7 @@ public partial class World
     {
         int area = Component(from);
         if (area == 0) return false;
-        foreach (var n in target.Neighbors()) if (Component(n) == area) return true;
+        foreach (var n in ApproachTiles(target)) if (Component(n) == area) return true;
         return false;
     }
     bool DoorState(Cell c, bool close)

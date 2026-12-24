@@ -34,7 +34,7 @@ public partial class World
         int points = Furniture[room].Equipment.Sum(id => Data.Items[id].Supports!.GetValueOrDefault(station));
         return Data.Culture.Levels.Count(n => n <= points) - 1;
     }
-    public int Level(Cell c) => levels.GetValueOrDefault(c);
+    public int Level(Cell c) => levels.GetValueOrDefault(AnchorAt(c));
     public float Boost(Cell c) => 1 + .15f * Level(c);
     public bool Ready(Cell c, Recipe r) => Level(c) >= r.Level && (r.Tool == null ||
         interiors.TryGetValue(c, out var room) && Furniture[room].Equipment.Contains(r.Tool));

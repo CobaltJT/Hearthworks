@@ -26,7 +26,7 @@ public static class Scenarios
         var spec = All.SingleOrDefault(x => x.Id == config.Scenario) ?? throw new ArgumentException("Unknown scenario " + config.Scenario);
         int n = config.Population ?? spec.Population;
         if (n < 0 || n > 250 || config.Width is < 8 or > World.Width || config.Height is < 8 or > World.Height)
-            throw new ArgumentException(spec.Id + " requires population 0..250 and bounds 8..44 by 8..34");
+            throw new ArgumentException(spec.Id + $" requires population 0..250 and bounds 8..{World.Width} by 8..{World.Height}");
         var w = spec.Id == "empty" ? World.Generate(data, config.Seed) : new World(data) { Seed = config.Seed };
         if (spec.Id != "empty") w.Objects.Clear();
         else foreach (var c in w.Unclaimed.ToArray()) { w.Objects.Remove(c); w.Chests.Remove(c); w.Policies.Remove(c); w.Unclaimed.Remove(c); }

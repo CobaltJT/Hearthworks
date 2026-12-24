@@ -31,7 +31,7 @@ public partial class Main : Node2D
     void ResetView()
     {
         pin = corner = null; follow = null; paint = ""; confirmNew = false; paused = false;
-        tab = "Craft"; batches = 0; queued = null; buttons.Clear(); index = person = 0;
+        tab = "Craft"; planRotation = 0; batches = 0; queued = null; buttons.Clear(); index = person = 0;
         facing = System.Numerics.Vector2.Zero;
     }
     const float Tile = 44;
@@ -41,6 +41,7 @@ public partial class Main : Node2D
     V Mouse => GetLocalMousePosition();
     Cell CellAt(V point) => Cell.At(new((point.X - Origin.X) / Tile, (point.Y - Origin.Y) / Tile));
     Cell Target => CellAt(Mouse);
+    int planRotation;
     public int PackCount(string id) => Bag[id];
     public string ActivePrompt() => Prompt();
     public float ActiveProgress() => WorkProgress() ?? -1f;
@@ -58,7 +59,7 @@ public partial class Main : Node2D
     Actor LocalActor => world.Founder;
     Inventory Bag => LocalActor.Bag;
     string NameOf(string id) => world.Data.Items[id].Name;
-    Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && LocalActor.Near(p.Key)
+    Cell? Nearby(Recipe recipe) => world.Objects.Where(p => p.Value == recipe.Station && world.Ready(p.Key, recipe) && world.NearSite(LocalActor, p.Key)
         && world.Access(LocalActor, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
     bool automatic, paused;
@@ -110,7 +111,7 @@ public partial class Main : Node2D
             facing = System.Numerics.Vector2.Normalize(dir);
             world.Move(LocalActor, facing * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * LocalActor.MovementFactor * dt);
         }
-        if (tab is "Chest" or "Orders" or "Actions" && !LocalActor.Near(context)) tab = "Craft";
+        if (tab is "Chest" or "Orders" or "Actions" && !world.NearSite(LocalActor, context)) tab = "Craft";
         if (lab != null) RunLab(delta);
         else { ProcessBatch(); for (int i = 0; i < speed; i++) world.Tick(dt); }
         ClearMissingFollow();
@@ -146,7 +147,7 @@ public partial class Main : Node2D
         float bestScore = float.PositiveInfinity;
         void Consider(Cell site, Worker? person, System.Numerics.Vector2 point)
         {
-            if (person == null && !player.Near(site)) return;
+            if (person == null && !world.NearSite(player, site)) return;
             var delta = point - player.Position;
             float distance = delta.Length();
             // Bias toward the last movement direction, while still allowing
@@ -171,12 +172,13 @@ public partial class Main : Node2D
             {
                 Cell site = new(x, y);
                 if (!World.Inside(site) || !player.Near(site)) continue;
-                string? id = world.At(site);
-                if (world.Plans.ContainsKey(site) || world.Shops.ContainsKey(site) || world.Unclaimed.Contains(site) ||
-                    world.Fields.ContainsKey(site) || world.Natural(site) || world.IsStation(id) ||
+                Cell anchor = world.ResolveSite(site);
+                string? id = world.At(anchor);
+                if (world.PlanAt(site) != null || world.Shops.ContainsKey(anchor) || world.Unclaimed.Contains(anchor) ||
+                    world.Fields.ContainsKey(anchor) || world.Natural(anchor) || world.IsStation(id) ||
                     id is "bed" or "chair" or "seat" or "door" or "chest" ||
-                    (id != null && world.ExtraActions.ContainsKey(id) && (id != null && world.Actions(player, site).Any())))
-                    Consider(site, null, site.Center);
+                    (id != null && world.ExtraActions.ContainsKey(id) && world.Actions(player, anchor).Any()))
+                    Consider(anchor, null, site.Center);
             }
         return best;
     }
@@ -218,7 +220,8 @@ public partial class Main : Node2D
             var resident = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c && LocalActor.Near(c));
             if (resident != null) { InteractPerson(resident); return; }
         }
-        if (!LocalActor.Near(c)) { Say("Move closer"); return; }
+        c = world.ResolveSite(c);
+        if (!world.NearSite(LocalActor, c)) { Say("Move closer"); return; }
         if (world.Plans.TryGetValue(c, out var plan))
         {
             if (world.Uses.TryGetValue(LocalActor, out var building) && building.Site == c && building.Action.Name.StartsWith("Build ")) return;
@@ -276,7 +279,7 @@ public partial class Main : Node2D
                 case Key.L: Manage("Land"); break;
                 case Key.N: Manage("World"); break;
                 case Key.I:
-                    if (LocalActor.Near(Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target))) { context = Target; tab = "Actions"; actionPage = 0; }
+                    if (world.NearSite(LocalActor, Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target) || world.PlanAt(Target) != null)) { context = world.ResolveSite(Target); tab = "Actions"; actionPage = 0; }
                     else Say("Point at a nearby object");
                     break;
                 case Key.F5: SaveGame(false); break;
@@ -289,6 +292,7 @@ public partial class Main : Node2D
                 case Key.B: tab = "Build"; break;
                 case Key.T: tab = "Town"; break;
                 case Key.R: debug = !debug; break;
+                case Key.Q: if (tab == "Build") RotatePlan(); break;
                 case Key.E:
                     if (KeyboardFocus() is InteractionFocus focus)
                     {
@@ -314,13 +318,19 @@ public partial class Main : Node2D
         if (click.Position.X >= 928) return;
         if (click.ButtonIndex == MouseButton.Right && tab == "Build")
         {
-            if (!(world.Plans.ContainsKey(cell) ? world.Unplan(LocalActor, cell) : world.Remove(LocalActor, cell))) Say("Move closer, empty chest or wait for worker");
+            if (!(world.PlanAt(cell) != null ? world.Unplan(LocalActor, world.PlanAnchorAt(cell)) : world.Remove(LocalActor, world.AnchorAt(cell)))) Say("Move closer, empty chest or wait for worker");
         }
         if (click.ButtonIndex != MouseButton.Left) return;
         if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
-        else if (!world.Plan(LocalActor, cell, selected)) Say("Choose an unoccupied build site");
+        else if (!world.Plan(LocalActor, cell, selected, planRotation)) Say("Choose an unoccupied build site");
+    }
+
+    void RotatePlan()
+    {
+        var size = world.FootprintSize(selected, 0);
+        if (size.X != size.Y) planRotation = (planRotation + 1) % 4;
     }
 
     static Color Ink(string hex) => new(hex);

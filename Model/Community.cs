@@ -34,12 +34,16 @@ public partial class World
         s.Comfort += (Math.Clamp(target + (s.Culture - 50) * .2f, 0, 100) - s.Comfort) * Math.Min(1, dt * .1f);
     }
 
-    public bool Shared(Cell c) => !Shops.ContainsKey(c) && !Unclaimed.Contains(c) && !Owners.ContainsKey(c);
+    public bool Shared(Cell c) => !Shops.ContainsKey(AnchorAt(c)) && !Unclaimed.Contains(AnchorAt(c)) && !Owners.ContainsKey(AnchorAt(c));
     public bool Access(Actor a, Cell c) => May(a, c, Permit.Use);
-    public string Owner(Cell c) => Unclaimed.Contains(c) ? "Unclaimed" : !Owners.TryGetValue(c, out var id) ? "Shared" :
-        controlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ?? Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Private";
+    public string Owner(Cell c)
+    {
+        c = AnchorAt(c);
+        return Unclaimed.Contains(c) ? "Unclaimed" : !Owners.TryGetValue(c, out var id) ? "Shared" :
+            controlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ?? Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Private";
+    }
     // Manually controlled actors can administer town assignments even when a resident has private use.
-    public bool AssignOwner(Actor actor, Cell c, Guid? owner) => IsControlled(actor) && actor.Near(c) && ChangeTitle(c, owner);
+    public bool AssignOwner(Actor actor, Cell c, Guid? owner) => IsControlled(actor) && NearObject(actor, c) && ChangeTitle(AnchorAt(c), owner);
     bool ChangeTitle(Cell c, Guid? owner)
     {
         if (Shops.ContainsKey(c) || Locked.Contains(c) || (!Chests.ContainsKey(c) && !Stations.ContainsKey(c))) return false;
