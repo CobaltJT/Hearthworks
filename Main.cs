@@ -45,9 +45,9 @@ public partial class Main : Node2D
     public int PackCount(string id) => Bag[id];
     public string ActivePrompt() => Prompt();
     public float ActiveProgress() => WorkProgress() ?? -1f;
+    public V ActivePosition() => new(LocalActor.Position.X, LocalActor.Position.Y);
     System.Numerics.Vector2 facing;
     const float PlayerWalkSpeed = 2.5f, PlayerRunSpeed = 5f;
-    static int KeyDown(Key k) => Input.IsPhysicalKeyPressed(k) ? 1 : 0;
     readonly List<(Rect2 Bounds, Action Click)> buttons = new();
     string tab = "Craft", selected = "bench", message = "";
     Cell context;
@@ -87,7 +87,7 @@ public partial class Main : Node2D
     {
         if (world.CraftFor(LocalActor) != null) { Say("Finish the current batch first"); return; }
         queued = r;
-        batches = KeyDown(Key.Shift) > 0 ? 5 : 1;
+        batches = Controls.Held(Controls.Bulk) ? 5 : 1;
     }
 
     public override void _Process(double delta)
@@ -105,11 +105,12 @@ public partial class Main : Node2D
         }
         notice -= dt;
         if (paused || typing) { QueueRedraw(); return; }
-        var dir = new System.Numerics.Vector2(KeyDown(Key.D) - KeyDown(Key.A), KeyDown(Key.S) - KeyDown(Key.W));
+        var move = Controls.Move;
+        var dir = new System.Numerics.Vector2(move.X, move.Y);
         if (dir.LengthSquared() > 0 && !world.Uses.ContainsKey(LocalActor))
         {
             facing = System.Numerics.Vector2.Normalize(dir);
-            world.Move(LocalActor, facing * (KeyDown(Key.Shift) > 0 ? PlayerRunSpeed : PlayerWalkSpeed) * LocalActor.MovementFactor * dt);
+            world.Move(LocalActor, dir * (Controls.Held(Controls.Run) ? PlayerRunSpeed : PlayerWalkSpeed) * LocalActor.MovementFactor * dt);
         }
         if (tab is "Chest" or "Orders" or "Actions" && !world.NearSite(LocalActor, context)) tab = "Craft";
         if (lab != null) RunLab(delta);
@@ -230,7 +231,7 @@ public partial class Main : Node2D
         }
         if (world.Shops.ContainsKey(c)) { Manage("Market"); index = Array.IndexOf(world.Chests.Keys.ToArray(), c); return; }
         if (world.Unclaimed.Contains(c)) { world.AssignOwner(LocalActor, c, null); Say("Cache claimed for settlement"); }
-        if (!world.Access(LocalActor, c)) { Say("Private · M / Works to reassign"); return; }
+        if (!world.Access(LocalActor, c)) { Say($"Private · {Controls.Hint(Controls.People)} / Works to reassign"); return; }
         if (world.Fields.ContainsKey(c)) { if (!world.Begin(LocalActor, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
         switch (world.At(c))
         {
@@ -266,65 +267,80 @@ public partial class Main : Node2D
         }
     }
 
+    // A mapped pointer action keeps the event's position for native mouse
+    // clicks; alternate bindings can use the current cursor position.
+    V PointerPosition(InputEvent e) => e is InputEventMouseButton click ? click.Position : Mouse;
+
     public override void _Input(InputEvent e)
     {
         if (lab != null && DevInput(e)) return;
-        if (e is InputEventKey { Pressed: true, Echo: false } k)
-        {
-            switch (k.Keycode)
-            {
-                case Key.V: world.EvaluateTown(); Manage("Visitors"); break;
-                case Key.H: Manage("Goals"); break;
-                case Key.M: Manage("People"); break;
-                case Key.L: Manage("Land"); break;
-                case Key.N: Manage("World"); break;
-                case Key.I:
-                    if (world.NearSite(LocalActor, Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target) || world.PlanAt(Target) != null)) { context = world.ResolveSite(Target); tab = "Actions"; actionPage = 0; }
-                    else Say("Point at a nearby object");
-                    break;
-                case Key.F5: SaveGame(false); break;
-                case Key.F9: SaveGame(true); break;
-                case Key.Space: paused = !paused; break;
-                case Key.F: speed = speed == 1 ? 4 : 1; break;
-                case Key.P: tab = "Build"; break;
-                case Key.Escape: pin = corner = null; follow = null; paint = ""; world.Cancel(LocalActor); batches = 0; tab = "Craft"; break;
-                case Key.C: tab = "Craft"; break;
-                case Key.B: tab = "Build"; break;
-                case Key.T: tab = "Town"; break;
-                case Key.R: debug = !debug; break;
-                case Key.Q: if (tab == "Build") RotatePlan(); break;
-                case Key.E:
-                    if (KeyboardFocus() is InteractionFocus focus)
-                    {
-                        if (focus.Person is Worker actor) InteractPerson(actor);
-                        else Interact(focus.Cell, includePeople: false);
-                    }
-                    else Say("Move closer to something you can interact with");
-                    break;
-                case Key.G:
-                    if (LocalActor.Near(Target) && world.Natural(Target))
-                    {
-                        if (!world.Gathering.Add(Target)) world.Gathering.Remove(Target);
-                    }
-                    else Say("Point at a nearby tree or rock");
-                    break;
-            }
-        }
-        if (e is not InputEventMouseButton { Pressed: true } click) return;
-        var cell = CellAt(click.Position);
-        if (click.ButtonIndex == MouseButton.Left)
+        if (GameplayInput(e)) return;
+        bool primary = Controls.Pressed(e, Controls.Primary), secondary = Controls.Pressed(e, Controls.Secondary);
+        if (!primary && !secondary) return;
+        V point = PointerPosition(e);
+        var cell = CellAt(point);
+        if (primary)
             foreach (var b in buttons)
-                if (b.Bounds.HasPoint(click.Position)) { b.Click(); return; }
-        if (click.Position.X >= 928) return;
-        if (click.ButtonIndex == MouseButton.Right && tab == "Build")
+                if (b.Bounds.HasPoint(point)) { b.Click(); return; }
+        if (point.X >= 928) return;
+        if (secondary && tab == "Build")
         {
             if (!(world.PlanAt(cell) != null ? world.Unplan(LocalActor, world.PlanAnchorAt(cell)) : world.Remove(LocalActor, world.AnchorAt(cell)))) Say("Move closer, empty chest or wait for worker");
+            return;
         }
-        if (click.ButtonIndex != MouseButton.Left) return;
+        if (!primary) return;
         if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
         else if (!world.Plan(LocalActor, cell, selected, planRotation)) Say("Choose an unoccupied build site");
+    }
+
+    bool GameplayInput(InputEvent e)
+    {
+        if (Controls.Pressed(e, Controls.Visitors)) { world.EvaluateTown(); Manage("Visitors"); }
+        else if (Controls.Pressed(e, Controls.Society)) Manage("Goals");
+        else if (Controls.Pressed(e, Controls.People)) Manage("People");
+        else if (Controls.Pressed(e, Controls.Land)) Manage("Land");
+        else if (Controls.Pressed(e, Controls.World)) Manage("World");
+        else if (Controls.Pressed(e, Controls.Inspect))
+        {
+            if (world.NearSite(LocalActor, Target) && (world.At(Target) != null || world.Fields.ContainsKey(Target) || world.PlanAt(Target) != null))
+            { context = world.ResolveSite(Target); tab = "Actions"; actionPage = 0; }
+            else Say("Point at a nearby object");
+        }
+        else if (Controls.Pressed(e, Controls.Save)) SaveGame(false);
+        else if (Controls.Pressed(e, Controls.Load)) SaveGame(true);
+        else if (Controls.Pressed(e, Controls.Pause)) paused = !paused;
+        else if (Controls.Pressed(e, Controls.Speed)) speed = speed == 1 ? 4 : 1;
+        else if (Controls.Pressed(e, Controls.Plan)) tab = "Build";
+        else if (Controls.Pressed(e, Controls.Cancel))
+        {
+            pin = corner = null; follow = null; paint = "";
+            world.Cancel(LocalActor); batches = 0; tab = "Craft";
+        }
+        else if (Controls.Pressed(e, Controls.Craft)) tab = "Craft";
+        else if (Controls.Pressed(e, Controls.Town)) tab = "Town";
+        else if (Controls.Pressed(e, Controls.Rooms)) debug = !debug;
+        else if (Controls.Pressed(e, Controls.Rotate)) { if (tab == "Build") RotatePlan(); }
+        else if (Controls.Pressed(e, Controls.Interact))
+        {
+            if (KeyboardFocus() is InteractionFocus focus)
+            {
+                if (focus.Person is Worker actor) InteractPerson(actor);
+                else Interact(focus.Cell, includePeople: false);
+            }
+            else Say("Move closer to something you can interact with");
+        }
+        else if (Controls.Pressed(e, Controls.MarkHarvest))
+        {
+            if (LocalActor.Near(Target) && world.Natural(Target))
+            {
+                if (!world.Gathering.Add(Target)) world.Gathering.Remove(Target);
+            }
+            else Say("Point at a nearby tree or rock");
+        }
+        else return false;
+        return true;
     }
 
     void RotatePlan()

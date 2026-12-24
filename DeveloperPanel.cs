@@ -18,7 +18,7 @@ public partial class Main
     readonly int[] rates = { 1, 2, 5, 10, 20, 0 };
     readonly string[] pages = { "Scenarios", "Time", "Build", "Actors", "Stock", "Inspect" };
     int rateIndex;
-    string input = "", feedback = "F1 panel   /   Enter console", filter = "";
+    string input = "", feedback = "Developer panel / command console", filter = "";
     Cell focus = new(22, 17);
     long remaining;
     double credit, period, achieved;
@@ -54,7 +54,7 @@ public partial class Main
             switch (args.FirstOrDefault())
             {
                 case "advance":
-                    remaining = lab!.Duration(double.Parse(args[1], CultureInfo.InvariantCulture), args[2]); credit = 0; paused = false; feedback = "Space cancels"; break;
+                    remaining = lab!.Duration(double.Parse(args[1], CultureInfo.InvariantCulture), args[2]); credit = 0; paused = false; feedback = $"{Controls.Hint(Controls.Pause)} cancels"; break;
                 case "seed": seed = int.Parse(args[1]); feedback = "Start seed " + seed; break;
                 case "events": filter = string.Join(' ', args.Skip(1)); toolPage = 5; feedback = "Filter " + filter; break;
                 default:
@@ -84,36 +84,34 @@ public partial class Main
     }
     bool DevInput(InputEvent e)
     {
-        if (e is InputEventKey { Pressed: true } k)
+        if (typing)
         {
-            if (typing)
+            if (Controls.Pressed(e, Controls.Cancel)) { typing = false; return true; }
+            if (Controls.Pressed(e, Controls.DevConsole)) { typing = false; DevCommand(input); input = ""; return true; }
+            if (e is InputEventKey k)
             {
-                switch (k.Keycode)
+                if (Controls.Pressed(e, Controls.DevBackspace, allowEcho: true))
                 {
-                    case Key.Escape: typing = false; break;
-                    case Key.Enter: case Key.KpEnter: typing = false; DevCommand(input); input = ""; break;
-                    case Key.Backspace: if (input.Length > 0) input = input[..^1]; break;
-                    default: if (k.Unicode >= 32 && k.Unicode < 127 && input.Length < 180) input += (char)k.Unicode; break;
+                    if (input.Length > 0) input = input[..^1];
                 }
-                return true;
+                else if (k.Pressed && k.Unicode >= 32 && k.Unicode < 127 && input.Length < 180) input += (char)k.Unicode;
+                return true; // text entry is not a gameplay shortcut
             }
-            if (k.Echo) return true;
-            switch (k.Keycode)
-            {
-                case Key.F1: panel = !panel; preview = false; buttons.Clear(); return true;
-                case Key.F5: DevCommand("capture"); return true;
-                case Key.F9: DevCommand("restore"); return true;
-                case Key.Space: remaining = 0; paused = !paused; return true;
-                case Key.F: rateIndex = (rateIndex + 1) % rates.Length; return true;
-                case Key.Enter: panel = typing = true; return true;
-                case Key.Escape: if (panel) { panel = preview = false; buttons.Clear(); return true; } break;
-            }
-            if (panel) return true;
         }
-        if (!panel || e is not InputEventMouseButton { Pressed: true } click) return false;
-        if (click.Position.X >= 928) return false;
-        focus = CellAt(click.Position);
-        if (preview && click.ButtonIndex == MouseButton.Left) DevCommand($"template {Layout.Names[templateIndex]} {focus.X} {focus.Y} {turns}");
+        if (Controls.Pressed(e, Controls.DevPanel)) { panel = !panel; preview = false; buttons.Clear(); return true; }
+        if (Controls.Pressed(e, Controls.Save)) { DevCommand("capture"); return true; }
+        if (Controls.Pressed(e, Controls.Load)) { DevCommand("restore"); return true; }
+        if (Controls.Pressed(e, Controls.Pause)) { remaining = 0; paused = !paused; return true; }
+        if (Controls.Pressed(e, Controls.Speed)) { rateIndex = (rateIndex + 1) % rates.Length; return true; }
+        if (Controls.Pressed(e, Controls.DevConsole)) { panel = typing = true; return true; }
+        if (panel && Controls.Pressed(e, Controls.Cancel)) { panel = preview = false; buttons.Clear(); return true; }
+        if (!panel) return false;
+        bool primary = Controls.Pressed(e, Controls.Primary), secondary = Controls.Pressed(e, Controls.Secondary);
+        if (!primary && !secondary) return true;
+        V point = PointerPosition(e);
+        if (point.X >= 928) return false; // allow Main to dispatch sidebar UI clicks
+        focus = CellAt(point);
+        if (preview && primary) DevCommand($"template {Layout.Names[templateIndex]} {focus.X} {focus.Y} {turns}");
         return true;
     }
     void DrawLab()
@@ -138,7 +136,7 @@ public partial class Main
             }
         }
         Box(18, 18, 520, 62, "17292cf5");
-        TextAt(32, 43, $"DEV    {run.Setup.Scenario}    seed {run.Setup.Seed}    tick {run.Ticks}    F1 panel", 16, Gold);
+        TextAt(32, 43, $"DEV    {run.Setup.Scenario}    seed {run.Setup.Seed}    tick {run.Ticks}    {Controls.Hint(Controls.DevPanel)} panel", 16, Gold);
         TextAt(32, 67, $"{(paused ? "Paused" : remaining > 0 || rates[rateIndex] == 0 ? "Max" : rates[rateIndex] + "×")}    actual {(paused ? 0 : achieved):0.0}×    left {remaining}    {world.Residents.Count} locals    food {world.Food}", 14);
         if (!panel) return;
         buttons.Clear(); Box(928, 0, 352, 800, "17292c");
@@ -156,7 +154,7 @@ public partial class Main
                 TextAt(950, 230, s.Name, 19, Gold); Note(262, s.Purpose);
                 Note(293, $"Population {(s.Id == "stress" ? populations[popIndex] : s.Population)}    44 × 34    default {s.Seed}");
                 Pair(314, "Seed −", () => seed--, "Seed +", () => seed++);
-                Note(382, "Seed " + seed + "   /   Enter → seed 42");
+                Note(382, $"Seed {seed}   /   {Controls.Hint(Controls.DevConsole)} → seed 42");
                 if (s.Id == "stress") Row(400, "Cycle population", () => popIndex = (popIndex + 1) % 4);
                 Row(450, "Start selected scenario", StartScenario, true);
                 Row(496, "Reload current scenario", () => DevCommand("reload")); break;
@@ -164,10 +162,10 @@ public partial class Main
                 Pair(160, paused ? "Resume" : "Pause / cancel", () => { paused = !paused; remaining = 0; }, "Speed " + (rates[rateIndex] == 0 ? "max" : rates[rateIndex] + "×"), () => rateIndex = (rateIndex + 1) % rates.Length);
                 Row(215, "One tick", () => DevCommand("advance 1 ticks"));
                 Pair(267, "One hour", () => DevCommand("advance 1 hours"), "One day", () => DevCommand("advance 1 days"));
-                Row(325, "F5   Capture quick snapshot", () => DevCommand("capture"));
-                Row(380, "F9   Restore and pause", () => DevCommand("restore"));
+                Row(325, $"{Controls.Hint(Controls.Save)}   Capture quick snapshot", () => DevCommand("capture"));
+                Row(380, $"{Controls.Hint(Controls.Load)}   Restore and pause", () => DevCommand("restore"));
                 Row(435, "Delete quick snapshot", () => DevCommand("delete"));
-                Note(516, "Enter → advance 3 days"); break;
+                Note(516, $"{Controls.Hint(Controls.DevConsole)} → advance 3 days"); break;
             case 2:
                 Pair(160, "< Previous", () => templateIndex = (templateIndex + Layout.Names.Length - 1) % Layout.Names.Length, "Next >", () => templateIndex = (templateIndex + 1) % Layout.Names.Length);
                 Row(225, Layout.Names[templateIndex] + "   /   preview", () => preview = !preview, preview);
@@ -183,8 +181,8 @@ public partial class Main
                 }
                 Pair(350, "Stop arrivals", () => DevCommand("arrivals off"), "Allow arrivals", () => DevCommand("arrivals on"));
                 Row(402, "Evaluate settlement", () => DevCommand("evaluate"));
-                Row(454, "Inspect visitors   /   V", () => { panel = false; Manage("Visitors"); });
-                Note(532, "Enter → set r0 hunger 95"); break;
+                Row(454, $"Inspect visitors   /   {Controls.Hint(Controls.Visitors)}", () => { panel = false; Manage("Visitors"); });
+                Note(532, $"{Controls.Hint(Controls.DevConsole)} → set r0 hunger 95"); break;
             case 4:
                 Row(165, "Give player 10 wood", () => DevCommand("items player wood 10"));
                 Row(216, "Give treasury 100", () => DevCommand("money town 100"));
@@ -207,9 +205,9 @@ public partial class Main
         }
         Pair(559, "< Commands", () => helpIndex = (helpIndex + Experiment.Commands.Length - 1) % Experiment.Commands.Length, "Next >", () => helpIndex = (helpIndex + 1) % Experiment.Commands.Length);
         Note(625, Experiment.Commands[helpIndex]);
-        Row(642, typing ? "> " + input[Math.Max(0, input.Length - 32)..] + "_" : "Enter   /   command console", () => typing = true, typing);
+        Row(642, typing ? "> " + input[Math.Max(0, input.Length - 32)..] + "_" : $"{Controls.Hint(Controls.DevConsole)}   /   command console", () => typing = true, typing);
         TextAt(950, 716, feedback[..Math.Min(40, feedback.Length)], 14, Gold);
         if (feedback.Length > 40) Note(739, feedback[40..Math.Min(80, feedback.Length)]);
-        Note(778, "F1 return   •   Space pause   •   F speed");
+        Note(778, $"{Controls.Hint(Controls.DevPanel)} return   •   {Controls.Hint(Controls.Pause)} pause   •   {Controls.Hint(Controls.Speed)} speed");
     }
 }

@@ -36,7 +36,7 @@ public partial class World
         Initialize(w, serial);
         PlanVisit(w, entry.Value, rng);
         Visitors.Add(w); Log?.Add(Elapsed, "arrival", w, s.Faction);
-        Announce($"{s.Name} / {s.Faction} visiting   [V]");
+        Announce($"{s.Name} / {s.Faction} visiting");
         return w;
     }
     public bool Invite(Actor actor, Worker w)

@@ -8,7 +8,7 @@ public partial class Main
     readonly string[] IdentityTabs = { "Visitors", "Factions", "Residents", "Gardens", "Interiors", "Tools", "Standing", "Returns", "Objects" };
     void IdentityPage()
     {
-        TextAt(950, 34, "V   /   SETTLEMENT IDENTITY", 17, Gold);
+        TextAt(950, 34, $"{Controls.Hint(Controls.Visitors)}   /   SETTLEMENT IDENTITY", 17, Gold);
         for (int i = 0; i < IdentityTabs.Length; i++)
         {
             string page = IdentityTabs[i];
@@ -111,7 +111,7 @@ public partial class Main
                 var c = world.Stations.Keys.ElementAt(index);
                 Row(330, NameOf(world.At(c)!) + "   " + XY(c), () => Locate(c));
                 Note(410, $"Level {world.Level(c)}    ×{world.Boost(c):0.00} speed");
-                Note(445, $"Vacancies {world.Slots(c)}   /   H to post jobs");
+                Note(445, $"Vacancies {world.Slots(c)}   /   {Controls.Hint(Controls.Society)} to post jobs");
                 Note(480, "Compatible tools in this room");
                 int line = 520;
                 foreach (var pair in world.Data.Items.Where(p => p.Value.Supports?.ContainsKey(world.At(c)!) == true))

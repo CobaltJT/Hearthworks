@@ -88,7 +88,7 @@ public partial class Main
                 int at = 300;
                 foreach (var (title, meter) in new[] { ("Goals", m.Goals), ("Planning", m.Plans), ("Economy", m.Markets), ("Social", m.Social), ("Projects", m.Projects), ("Permissions", m.Rights) })
                 { Note(at, $"{title}    {meter.Calls}   ·   {meter.Milliseconds:0.00} ms total"); at += 46; }
-                Note(630, "Since last load. M → Timing for tick cost.");
+                Note(630, $"Since last load. {Controls.Hint(Controls.People)} → Timing for tick cost.");
                 break;
         }
     }
@@ -157,7 +157,7 @@ public partial class Main
         }
         Note(660, "Grants add rights to normal access.");
         Note(692, "Beds target empty interior tiles.");
-        Note(724, "M → Works assigns ownership.");
+        Note(724, $"{Controls.Hint(Controls.People)} → Works assigns ownership.");
     }
 
     void Counter()
@@ -200,7 +200,7 @@ public partial class Main
     void ProjectsPanel()
     {
         Row(310, "Choose tile for public " + NameOf(selected), () => { commission = null; choosingSite = true; });
-        Note(375, commission is Cell target ? "Site   " + XY(target) : "Select a part with B, then a map tile.");
+        Note(375, commission is Cell target ? "Site   " + XY(target) : $"Select a part with {Controls.Hint(Controls.Plan)}, then a map tile.");
         Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected, planRotation), "Check proximity, budget and supply"));
         if (world.Petitions.Count == 0) { Note(485, "No requests yet"); return; }
         Browse(world.Petitions.Count, "Project");

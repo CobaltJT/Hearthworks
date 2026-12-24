@@ -88,6 +88,8 @@ The default game starts on seed 231. Use N to adjust the seed and confirm a repl
 
 ## Controls
 
+These are the default bindings. They are defined centrally in Godot's **Project Settings → Input Map** (the `[input]` section of `project.godot`). The game uses named actions rather than physical key checks, and reads the active bindings for the on-screen hints. Movement uses physical WASD positions; shortcuts are logical keys. B and P are aliases for one planning action. Running and bulk transfer/crafting are independent actions that both default to Shift. Runtime remapping is supported by Godot's InputMap API; the in-game settings screen and persistence of user bindings are not implemented yet.
+
 | Input | Effect |
 | --- | --- |
 | WASD / Shift+WASD | Walk / run |

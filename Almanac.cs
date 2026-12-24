@@ -24,7 +24,7 @@ public partial class Main
     void Locate(Cell c)
     {
         follow = null; pin = c;
-        Say($"Waypoint   {XY(c)}   ·   Esc clears");
+        Say($"Waypoint   {XY(c)}   ·   {Controls.Hint(Controls.Cancel)} clears");
     }
     void TargetSite(Cell c)
     {
@@ -74,8 +74,8 @@ public partial class Main
         if (IdentityTabs.Contains(section)) { IdentityPage(); return; }
         bool society = societyPages.Contains(section);
         var tabs = society ? societyPages : Sections;
-        Button(950, 9, 204, society ? "M   Settlement" : "H   Society", () => Manage(society ? "People" : "Goals"), true, 32);
-        Button(1171, 9, 90, "Esc   ×", () => tab = "Craft", false, 32);
+        Button(950, 9, 204, society ? $"{Controls.Hint(Controls.People)}   Settlement" : $"{Controls.Hint(Controls.Society)}   Society", () => Manage(society ? "People" : "Goals"), true, 32);
+        Button(1171, 9, 90, $"{Controls.Hint(Controls.Cancel)}   ×", () => tab = "Craft", false, 32);
         for (int i = 0; i < tabs.Length; i++)
         {
             string key = tabs[i];
@@ -98,7 +98,7 @@ public partial class Main
                 Row(580, "Gather   /   " + resource, () => resource = kinds[(Array.IndexOf(kinds, resource) + 1) % kinds.Length]);
                 Row(625, "Leave standing   " + keep, () => keep = (keep + 1) % 6);
                 Row(670, "Draw gathering area", () => { paint = "Grove"; corner = null; }, paint == "Grove");
-                Note(750, "Gold switches are on. Escape cancels.");
+                Note(750, $"Gold switches are on. {Controls.Hint(Controls.Cancel)} cancels.");
                 break;
             case "Fields":
                 if (!Browse(world.Fields.Count, "Field")) break;
@@ -198,7 +198,7 @@ public partial class Main
                     world = World.Generate(world.Data, seed);
                     ResetView();
                 }, confirmNew);
-                Note(505, "F5 saves before starting over.");
+                Note(505, $"{Controls.Hint(Controls.Save)} saves before starting over.");
                 Row(550, "Maximum trip   " + world.TravelLimit, () => world.TravelLimit = world.TravelLimit % 80 + 10);
                 Note(630, "Blue water blocks travel. Brown soil");
                 Note(658, "supports crops. Look east for ruins.");

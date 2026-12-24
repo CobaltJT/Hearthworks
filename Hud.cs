@@ -12,7 +12,7 @@ public partial class Main
     const string Gold = "efbb71", Muted = "a5c1b6";
     string Prompt()
     {
-        if (world.Uses.TryGetValue(LocalActor, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  Esc cancel";
+        if (world.Uses.TryGetValue(LocalActor, out var use)) return $"{use.Action.Name}  {use.Left:0.0}s  ·  {Controls.Hint(Controls.Cancel)} cancel";
         if (world.CraftFor(LocalActor) is Craft craft) return $"Crafting   {craft.Remaining:0.0}s   ·   {batches} queued";
         if (notice > 0) return message;
         if (!(tab == "Manage" && section is "Land" or "Gardens" && paint != "") && KeyboardFocus() is InteractionFocus focus)
@@ -21,25 +21,25 @@ public partial class Main
             {
                 var missing = world.BuildCost(focusedPlan.Item).Where(m => Bag[m.Key] + focusedPlan.Materials[m.Key] < m.Value)
                     .Select(m => $"{m.Value - Bag[m.Key] - focusedPlan.Materials[m.Key]} × {NameOf(m.Key)}").ToArray();
-                return "E  " + InteractionHint(focus) + (missing.Length > 0 ? "   ·   Need " + string.Join(", ", missing) : $"   ·   {world.BuildSeconds(focusedPlan.Item):0.#}s");
+                return Controls.Hint(Controls.Interact) + "  " + InteractionHint(focus) + (missing.Length > 0 ? "   ·   Need " + string.Join(", ", missing) : $"   ·   {world.BuildSeconds(focusedPlan.Item):0.#}s");
             }
-            return "E  " + InteractionHint(focus) + "   ·   WASD walk";
+            return Controls.Hint(Controls.Interact) + "  " + InteractionHint(focus) + $"   ·   {Controls.MovementHint} walk";
         }
-        if (tab == "Build") return $"Plan {NameOf(selected)}   ·   click tile   ·   E builds nearby plan";
-        if (Mouse.X >= 928) return "E  Interact   C  Craft   B  Plan   T  Town";
+        if (tab == "Build") return $"Plan {NameOf(selected)}   ·   {Controls.Hint(Controls.Primary)} tile   ·   {Controls.Hint(Controls.Interact)} builds nearby plan";
+        if (Mouse.X >= 928) return $"{Controls.Hint(Controls.Interact)} Interact   {Controls.Hint(Controls.Craft)} Craft   {Controls.Hint(Controls.Plan)} Plan   {Controls.Hint(Controls.Town)} Town";
         if (world.PlanAt(Target) is Blueprint plan) return $"Build {NameOf(plan.Item)} · {BuildMaterials(plan.Item)} · {world.BuildSeconds(plan.Item):0.#}s";
         if (tab == "Manage" && section == "Land") return $"{world.Ground(Target)}  {XY(Target)}   {paint}   " + (corner == null ? "Select start" : "Select end");
         if (world.Fields.TryGetValue(Target, out var field)) return $"{field.Crop}   {world.FarmAction(field)}   stage {world.Stage(field)}";
         if (world.Natural(Target)) return "Gather " + world.At(Target) + "   ·   Tool " + (world.Data.Resources[world.At(Target)!].Tool ?? "optional");
         var id = world.At(Target);
-        if (world.IsStation(id)) return "Click for orders   ·   C to craft nearby";
-        if (id != null && !world.NearSite(LocalActor, Target)) return "Walk closer with WASD";
+        if (world.IsStation(id)) return $"{Controls.Hint(Controls.Primary)} for orders   ·   {Controls.Hint(Controls.Craft)} to craft nearby";
+        if (id != null && !world.NearSite(LocalActor, Target)) return $"Walk closer with {Controls.MovementHint}";
         return id switch
         {
-            "tree" or "rock" or "bush" => "Click to gather   ·   G to mark for a worker",
-            "chair" or "seat" or "door" or "bed" => world.Actions(LocalActor, world.ResolveSite(Target)).FirstOrDefault() is Interaction action ? "Click to " + action.Name : "Unavailable",
-            "chest" => "Click to open storage",
-            _ => "WASD walk   Shift run   E interact   I actions   P plans"
+            "tree" or "rock" or "bush" => $"{Controls.Hint(Controls.Primary)} to gather   ·   {Controls.Hint(Controls.MarkHarvest)} to mark for a worker",
+            "chair" or "seat" or "door" or "bed" => world.Actions(LocalActor, world.ResolveSite(Target)).FirstOrDefault() is Interaction action ? Controls.Hint(Controls.Primary) + " to " + action.Name : "Unavailable",
+            "chest" => $"{Controls.Hint(Controls.Primary)} to open storage",
+            _ => $"{Controls.MovementHint} walk   {Controls.Hint(Controls.Run)} run   {Controls.Hint(Controls.Interact)} interact   {Controls.Hint(Controls.Inspect)} actions   {Controls.Hint(Controls.Plan)} plans"
         };
     }
 
@@ -63,19 +63,19 @@ public partial class Main
         Box(18, 738, 570, 44, "16292aec");
         TextAt(34, 766, Prompt());
         Box(610, 738, 300, 44, "16292aec");
-        TextAt(624, 765, (paused ? "Paused" : speed + "×") + "  Space / F    F5 save    F9 load", 14, Gold);
+        TextAt(624, 765, (paused ? "Paused" : speed + "×") + $"  {Controls.Hint(Controls.Pause)} / {Controls.Hint(Controls.Speed)}    {Controls.Hint(Controls.Save)} save    {Controls.Hint(Controls.Load)} load", 14, Gold);
         if (debug)
         {
             Box(18, 145, 259, 32, "16292aec");
-            TextAt(34, 167, "ROOMS    /    R to hide", 14, Gold);
+            TextAt(34, 167, $"ROOMS    /    {Controls.Hint(Controls.Rooms)} to hide", 14, Gold);
         }
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
         Box(300, 18, 420, 40, "16292aec");
-        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    M Town   H Society   L Land   V Visitors", 15, Gold);
+        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    {Controls.Hint(Controls.People)} Town   {Controls.Hint(Controls.Society)} Society   {Controls.Hint(Controls.Land)} Land   {Controls.Hint(Controls.Visitors)} Visitors", 15, Gold);
         if (world.NoticeUntil > world.Elapsed) { Box(300, 94, 420, 32, "16292aec"); TextAt(315, 116, world.Notice, 14, Gold); }
         if (Alerts().FirstOrDefault().Text is string alert)
-        { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, "M / Alerts    " + alert, 14); }
+        { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, $"{Controls.Hint(Controls.People)} / Alerts    " + alert, 14); }
         if (tab == "Manage") { Almanac(); return; }
         TextAt(950, 37, "TRAVEL PACK", 17, Gold);
         TextAt(1170, 37, $"{Bag.Capacity - Bag.Free} / {Bag.Capacity}", 15, Muted);
@@ -93,9 +93,9 @@ public partial class Main
             }
             i++;
         }
-        Button(950, 201, 99, "C   Craft", () => tab = "Craft", tab == "Craft");
-        Button(1056, 201, 99, "B   Plan", () => tab = "Build", tab == "Build");
-        Button(1162, 201, 99, "T   Town", () => tab = "Town", tab == "Town");
+        Button(950, 201, 99, $"{Controls.Hint(Controls.Craft)}   Craft", () => tab = "Craft", tab == "Craft");
+        Button(1056, 201, 99, $"{Controls.Hint(Controls.Plan)}   Plan", () => tab = "Build", tab == "Build");
+        Button(1162, 201, 99, $"{Controls.Hint(Controls.Town)}   Town", () => tab = "Town", tab == "Town");
         TextAt(950, 277, (tab == "Build" ? "PLAN" : tab.ToUpperInvariant()), 17, Gold);
         switch (tab)
         {
@@ -111,9 +111,9 @@ public partial class Main
                         (r.Station != null ? "  • " + NameOf(r.Station) + (r.Level > 0 ? $" L{r.Level} {r.Tool}" : "") : ""), 13, ok ? Gold : Muted);
                     y += 63;
                 }
-                TextAt(950, 683, "Shift + click queues five batches", 15, Muted);
+                TextAt(950, 683, $"{Controls.Hint(Controls.Bulk)} + {Controls.Hint(Controls.Primary)} queues five batches", 15, Muted);
                 TextAt(950, 721, "Start with wood from a tree.", 15);
-                TextAt(950, 747, "Craft a bench, then B to plan, E to build.", 15);
+                TextAt(950, 747, $"Craft a bench, {Controls.Hint(Controls.Plan)} to plan, {Controls.Hint(Controls.Interact)} to build.", 15);
                 TextAt(950, 773, "Stand nearby to make planks.", 15);
                 break;
             case "Build":
@@ -129,12 +129,12 @@ public partial class Main
                 }
                 var currentSize = world.FootprintSize(selected, planRotation);
                 if (currentSize.X != currentSize.Y)
-                    Button(950, 635, 311, $"Q   Rotate {currentSize.X}×{currentSize.Y}   •   {planRotation * 90}°", RotatePlan, height: 34);
-                else TextAt(950, 650, $"Plan: {NameOf(selected)} • click tile", 15);
-                TextAt(950, 691, "Approach a plan and press E to build.", 15, Gold);
-                TextAt(950, 716, "Right click cancels or recovers.", 15, Muted);
+                    Button(950, 635, 311, $"{Controls.Hint(Controls.Rotate)}   Rotate {currentSize.X}×{currentSize.Y}   •   {planRotation * 90}°", RotatePlan, height: 34);
+                else TextAt(950, 650, $"Plan: {NameOf(selected)} • {Controls.Hint(Controls.Primary)} tile", 15);
+                TextAt(950, 691, $"Approach a plan, {Controls.Hint(Controls.Interact)} to build.", 15, Gold);
+                TextAt(950, 716, $"{Controls.Hint(Controls.Secondary)} cancels or recovers.", 15, Muted);
                 TextAt(950, 742, "Floors are optional.", 15, Muted);
-                TextAt(950, 768, "Esc returns to interaction.", 15, Muted);
+                TextAt(950, 768, $"{Controls.Hint(Controls.Cancel)} returns to interaction.", 15, Muted);
                 break;
             case "Actions": ActionList(); break;
             case "Chest": Storage(); break;
@@ -160,7 +160,7 @@ public partial class Main
             y += 44;
         }
         if (pages > 1) Button(950, 705, 311, "Next actions  >", () => actionPage = (actionPage + 1) % pages);
-        TextAt(950, 770, "Gold actions are available. Esc cancels.", 14, Muted);
+        TextAt(950, 770, $"Gold actions are available. {Controls.Hint(Controls.Cancel)} cancels.", 14, Muted);
     }
 
     void Storage()
@@ -173,7 +173,7 @@ public partial class Main
         {
             void MoveStack(bool deposit)
             {
-                int count = KeyDown(Key.Shift) > 0 ? Math.Min(10, (deposit ? Bag : chest)[id]) : 1;
+                int count = Controls.Held(Controls.Bulk) ? Math.Min(10, (deposit ? Bag : chest)[id]) : 1;
                 if (!world.Transfer(LocalActor, context, id, deposit, count)) Say("Check stock, reservations and space");
             }
             if (World.Foods.Contains(id) && chest[id] > 0)
@@ -188,8 +188,8 @@ public partial class Main
         Button(950, 630, 145, "More items  >", () => storePage = (storePage + 1) % ((InventoryItems.Length + 6) / 7));
         Button(1100, 630, 161, "Priority " + rules.Priority, () => rules.Priority = (rules.Priority + 1) % 4);
         TextAt(950, 701, "Click a limit to change it or filter out.", 15);
-        TextAt(950, 737, "Shift moves up to 10 units.", 15, Muted);
-        TextAt(950, 765, "Esc closes storage.", 15, Muted);
+        TextAt(950, 737, $"{Controls.Hint(Controls.Bulk)} moves up to 10 units.", 15, Muted);
+        TextAt(950, 765, $"{Controls.Hint(Controls.Cancel)} closes storage.", 15, Muted);
     }
 
     void Production()
@@ -255,7 +255,7 @@ public partial class Main
                 Button(950 + i % 2 * 157, 496 + i / 2 * 40, 153, $"{(Role)i}   {w.Priorities[i]}", () => w.Priorities[n] = (w.Priorities[n] + 1) % 4, w.Priorities[i] > 0, 34);
             }
         }
-        else TextAt(950, 431, $"Bed + {world.Data.FoodPerResident} food   •   V invite visitors.", 15);
+        else TextAt(950, 431, $"Bed + {world.Data.FoodPerResident} food   •   {Controls.Hint(Controls.Visitors)} invite visitors.", 15);
         int pages = Math.Max(1, (lines.Length + 5) / 6);
         page %= pages;
         Button(950, 584, 311, $"Orders / stock / rooms / locks   {page + 1}/{pages} >", () => page = (page + 1) % pages);

@@ -89,6 +89,17 @@ Fast runs the earlier core checks and short cases, standard adds statistical che
 * Extend Layout.Names and Layout.Create in Model/Templates.cs. Add relative parts before the common boundary and rotation pass. The entire rectangle must be free. Stamp registers buffers and containers, then rebuilds derived state once. Add a command to World.Help and World.Command for a new operation.
 * Add a ScenarioCase in Tests/Cases.cs with an ID, scenario, tick count, description and callback. Tick zero is setup. Use lab.Execute for scheduled changes, Expect for expected and actual values, and inspect live state to trigger on conditions. See interrupt for a reservation example. Use the stock and farming cases for quantitative conservation.
 
+## Input bindings
+
+Default gameplay, mouse and developer actions live in Godot's Project Settings → Input Map. `Controls.cs` contains action identifiers, the continuous movement vector, and live binding labels. Main's action dispatch uses `InputEvent.IsActionPressed` (non-repeating), while movement and modifiers use Input action state. Developer console text is handled as text, not gameplay commands.
+
+For a future keybinding UI, replace events via `InputMap.ActionEraseEvents(action)` followed by `InputMap.ActionAddEvent(action, event)`; save and restore those user overrides separately from the world snapshot. `InputMapSmoke.gd` remaps interaction, cancellation, movement, pointer, modifier and planning at runtime, verifies old bindings stop working and that the prompt updates, then checks the developer console in a separate run:
+
+```bash
+"$GODOT" --headless --path . --script InputMapSmoke.gd -- --fixture
+"$GODOT" --headless --path . --script InputMapSmoke.gd -- --dev
+```
+
 ## Timing and limitations
 
 Both developer paths call World.Tick at 30 Hz. The interactive loop spends about 12 ms per frame on steps before yielding. Slow hosts can fall behind. Ordinary player movement remains real-time input. Repeat automated experiments with identical catalog, build, seed, tick count and commands. GUIDs, wall timings, iteration ties and platform floating point may differ.

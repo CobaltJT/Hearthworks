@@ -214,7 +214,7 @@ public partial class Main
         else
         {
             foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
-            foreach (var guest in world.Visitors) { var spot = ActorScreen(guest); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "[V]", 14, "ffffff"); }
+            foreach (var guest in world.Visitors) { var spot = ActorScreen(guest); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "Visitor", 14, "ffffff"); }
             Person(new(464, 400), "ffb649");
         }
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
@@ -256,9 +256,12 @@ public partial class Main
             // A separate key badge distinguishes the active E target from the
             // mouse's white selection / blue building cursor.
             V badge = new(marker.End.X - 1, marker.Position.Y + 1);
-            DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("182729"));
-            DrawRect(new Rect2(badge - new V(10, 10), new V(20, 20)), Ink("ffda66"), false, 1);
-            TextAt(badge.X - 5, badge.Y + 5, "E", 14, "ffda66");
+            string label = Controls.Hint(Controls.Interact);
+            float width = Mathf.Max(20, ThemeDB.FallbackFont.GetStringSize(label, HorizontalAlignment.Left, -1, 14).X + 10);
+            var button = new Rect2(badge - new V(width / 2, 10), new V(width, 20));
+            DrawRect(button, Ink("182729"));
+            DrawRect(button, Ink("ffda66"), false, 1);
+            TextAt(button.Position.X + 5, badge.Y + 5, label, 14, "ffda66");
         }
         if (!artCapturing && Mouse.X < 928)
         {
