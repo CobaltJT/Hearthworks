@@ -82,7 +82,7 @@ static class BuildChecks
             settlement.Chests[chest]["plank"] == 0, "floor material delivery targets plan, not chest");
         settlement.Audit();
         settlement.Founder.Position = new Cell(24, 17).Center;
-        Check(settlement.Market(settlement.Founder, chest, true) && !settlement.Price(settlement.Founder, chest, "wall", 1) &&
+        Check(!settlement.Market(settlement.Founder, chest, true) && !settlement.Price(settlement.Founder, chest, "wall", 1) &&
             !settlement.Price(settlement.Founder, chest, "brick", 1, true), "structure is not an inventory good");
 
         // Modification permission is independent of permission to use a facility.
@@ -90,13 +90,9 @@ static class BuildChecks
         Check(rights.Founder.Bag.Add("chair", 1) && rights.Place(rights.Founder, chair, "chair"), "permission fixture");
         var owner = new Worker(new Cell(24, 17).Center);
         rights.Residents.Add(owner);
-        rights.Owners[chair] = owner.Id;
-        Check(!rights.Plan(rights.Founder, chair, "floor"), "cannot plan under privately owned object");
-        rights.Grants.Add(new(chair, Guid.Empty, Permit.Modify));
-        Check(rights.Plan(rights.Founder, chair, "floor") && rights.Founder.Bag.Add("plank", 1) && rights.StartBuild(rights.Founder, chair), "modify-only grant allows construction");
+        Check(rights.Plan(rights.Founder, chair, "floor") && rights.Founder.Bag.Add("plank", 1) && rights.StartBuild(rights.Founder, chair), "shared furniture floor construction");
         Advance(rights, 2);
-        Check(rights.Floors.Contains(chair) && rights.At(chair) == "chair" && rights.Owners[chair] == owner.Id &&
-            rights.Grants.Any(g => g.Site == chair && g.Holder == Guid.Empty), "floor preserves owner and grants");
+        Check(rights.Floors.Contains(chair) && rights.At(chair) == "chair", "floor preserves furniture");
 
         // Restore a prior snapshot containing obsolete stock and a packed wall blueprint.
         var old = Empty(data);

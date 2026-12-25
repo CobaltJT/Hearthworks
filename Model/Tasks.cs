@@ -86,7 +86,6 @@ public partial class World
     public int Produced;
     void Release(Worker w)
     {
-        w.Due = 0;
         ReleaseSite(w.Target);
         ReleaseSite(w.Store);
         w.Job = null;
@@ -127,7 +126,6 @@ public partial class World
             if (resource?.Tool is string tool && !w.Stats.Equipped.ContainsValue(tool)) { w.Failure = "Equip " + tool; continue; }
             w.Score = Score(j); Log?.Add(Elapsed, "decision", w, $"{j.Kind} {j.Item} score {w.Score:F1}");
             w.Delay = resource?.Seconds ?? (j.Kind == Step.Build ? BuildSeconds(j.Item) : j.Kind == Step.Farm ? .5f : 0);
-            ReservePay(w, j);
             w.Job = j;
             w.Target = cargo ? j.To : j.From;
             w.Store = j.To;
@@ -135,7 +133,7 @@ public partial class World
             ReserveSite(w.Target);
             w.Step = j.Kind;
             w.Reason = cargo ? "Return cargo" : j.Role + " priority " + w.Priority(j.Role);
-            Choose(w, w.Due > 0 ? "Earn wages" : "Practice " + j.Role, w.Reason);
+            Choose(w, w.Mind.Workplace != null ? "Work at post" : "Practice " + j.Role, w.Reason);
             w.Failure = "";
             if (j.Recipe != null && j.Kind == Step.Craft) w.Action = new(j.Recipe, j.From, Stations[j.From]);
             return;

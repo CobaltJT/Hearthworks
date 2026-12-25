@@ -96,19 +96,6 @@ public partial class World
                     foreach (var (site, id) in room.Contents)
                         if (id is "chair" or "seat" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }
         }
-        if (urgent && w.Personal == null && Independent && w.Hunger >= Worker.UrgentHunger && Elapsed >= w.Mind.FailedUntil && Shops.Count > 0)
-        {
-            var options = new System.Collections.Generic.List<Option>();
-            Opportunities(w, options);
-            var meal = options.Where(option => option.Outcome == "Eat").MaxBy(option => option.Score);
-            if (meal != null)
-            {
-                if (w.Step != Step.Idle) { Log?.Add(Elapsed, "cancelled", w, "urgent need"); Release(w); }
-                StartIntent(w, meal);
-                Choose(w, "Eat", "Urgent market purchase");
-                return true;
-            }
-        }
         if (w.Personal == null)
         {
             w.CheckNeeds = 2;

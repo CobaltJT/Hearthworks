@@ -16,11 +16,11 @@ public partial class World
     public bool Offer(Actor actor, Cell c, string career, int seats, int wage, bool meals)
     {
         c = AnchorAt(c);
-        if (!IsControlled(actor) || !NearObject(actor, c) || Locked.Contains(c) || Residents.Any(r => r.Mind.Workplace == c && r.Due > 0) || !Shared(c) || !Stations.ContainsKey(c) ||
+        if (!IsControlled(actor) || !NearObject(actor, c) || Locked.Contains(c) || !Shared(c) || !Stations.ContainsKey(c) ||
             !Data.Society.Careers.TryGetValue(career, out var job) || job.Site != null && job.Site != At(c) ||
-            seats < 0 || wage < 0 || wage > 100) return false;
+            seats < 0) return false;
         CloseOffice(c);
-        if (seats > 0) Openings[c] = new(c, career, wage, seats, meals);
+        if (seats > 0) Openings[c] = new(c, career, 0, seats, meals);
         return true;
     }
     void CloseOffice(Cell site)
@@ -55,10 +55,9 @@ public partial class World
         }
         foreach (var post in Openings.Values.Take(24))
         {
-            if (post.Wage > AvailableFunds && mind.Workplace != post.Site) continue;
             if (mind.Workplace != post.Site && Residents.Count(a => a.Mind.Workplace == post.Site) >= post.Seats) continue;
             float distance = Vector2.Distance(w.Position, post.Site.Center);
-            float value = Fit(post.Career) + 9 + Math.Min(post.Wage, 10) * mind.Ambition * .5f +
+            float value = Fit(post.Career) + 9 +
                 (Orders.ContainsKey(post.Site) ? 5 : 0) + (mind.Workplace == post.Site ? 5 : 0) - distance * .25f;
             Log?.Add(Elapsed, "decision", w, $"Post {post.Career} {value:F1} vs {score:F1}, distance {distance:F1}");
             if (value <= score || distance > TravelLimit || Route(Cell.At(w.Position), post.Site) == null) continue;

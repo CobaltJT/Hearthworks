@@ -130,7 +130,7 @@ static class IdentityChecks
         e.ReviewCulture(resident); e.Elapsed += data.Culture.Grace - 1; e.ReviewCulture(resident);
         Check(e.Residents.Count == 1, "grace");
         e = World.Load(data, e.Save()); resident = e.Residents.Single(); e.Elapsed += 2; e.ReviewCulture(resident);
-        Check(e.Residents.Count == 0 && e.Shared(store) && e.Wallet(resident).Balance == 2 && e.LostAndFound["berry"] == 1 && e.LostAndFound["stone"] == 2, "departure settlement");
+        Check(e.Residents.Count == 0 && e.Shared(store) && e.Wallet(resident).Balance == 0 && e.LostAndFound["berry"] == 1 && e.LostAndFound["stone"] == 2, "departure settlement");
         var empty = new World(data);
         var guest = empty.Visit()!;
         Check(guest.Stats.LeaveAt > empty.Elapsed && !empty.Actions(guest, new(20, 17)).Any(), "visitor permissions");

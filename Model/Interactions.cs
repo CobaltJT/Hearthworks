@@ -26,7 +26,7 @@ public partial class World
             yield return BuildAction(a, c, plan);
             yield break;
         }
-        if (Shops.ContainsKey(c) || !Access(a, c)) yield break;
+        if (!Access(a, c)) yield break;
         if (Fields.TryGetValue(c, out var field) && FarmAction(field) != "Growing")
             yield return new(FarmAction(field), 0, () => true, () => Tend(a, c));
         string? id = At(c);

@@ -44,6 +44,7 @@ public partial class World
         var workers = Residents.Concat(Visitors).ToArray();
         Require(actors.Select(w => w.Id).Distinct().Count() == actors.Length && actors.All(a => a.Id != TownId), "duplicate identity");
         Require(Residents.Where(w => w.Bed != null).GroupBy(w => w.Bed).All(g => g.Count() == 1 && Beds.Contains(g.Key!.Value)), "invalid or duplicate bed");
+        Require(Residents.All(HousingValid), "bed in another resident's reserved room");
         Require(Owners.All(p => Objects.ContainsKey(p.Key) && (controlledActors.Any(a => a.Id == p.Value) || Residents.Any(r => r.Id == p.Value))), "invalid title");
         Require(Grants.All(g => Residents.Any(r => r.Id == g.Holder) || controlledActors.Any(a => a.Id == g.Holder)), "invalid grant");
         Require(Residents.All(w => w.Mind.Workplace == null || Openings.ContainsKey(w.Mind.Workplace.Value)), "missing post");

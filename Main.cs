@@ -175,7 +175,7 @@ public partial class Main : Node2D
                 if (!World.Inside(site) || !player.Near(site)) continue;
                 Cell anchor = world.ResolveSite(site);
                 string? id = world.At(anchor);
-                if (world.PlanAt(site) != null || world.Shops.ContainsKey(anchor) || world.Unclaimed.Contains(anchor) ||
+                if (world.PlanAt(site) != null ||
                     world.Fields.ContainsKey(anchor) || world.Natural(anchor) || world.IsStation(id) ||
                     id is "bed" or "chair" or "seat" or "door" or "chest" ||
                     (id != null && world.ExtraActions.ContainsKey(id) && world.Actions(player, anchor).Any()))
@@ -189,12 +189,11 @@ public partial class Main : Node2D
         if (focus.Person is Worker actor) return "Talk to " + actor.Stats.Name;
         var c = focus.Cell;
         if (world.Plans.TryGetValue(c, out var plan)) return "Build " + NameOf(plan.Item);
-        if (world.Shops.ContainsKey(c)) return "Visit stall";
         if (world.Fields.TryGetValue(c, out var field)) return world.FarmAction(field) + " " + field.Crop;
         var id = world.At(c);
         if (world.Natural(c)) return "Gather " + id;
         if (world.IsStation(id)) return "Open " + NameOf(id!);
-        if (id == "chest") return world.Unclaimed.Contains(c) ? "Claim storage" : "Open storage";
+        if (id == "chest") return "Open storage";
         var action = world.Actions(LocalActor, c).FirstOrDefault();
         string name = id != null && world.Data.Items.TryGetValue(id, out var item) ? item.Name : id ?? "object";
         return action != null ? action.Name + " " + name : "Interact with " + name;
@@ -229,9 +228,7 @@ public partial class Main : Node2D
             if (!world.StartBuild(LocalActor, c)) Say("Check materials, clearance and reservations");
             return;
         }
-        if (world.Shops.ContainsKey(c)) { Manage("Market"); index = Array.IndexOf(world.Chests.Keys.ToArray(), c); return; }
-        if (world.Unclaimed.Contains(c)) { world.AssignOwner(LocalActor, c, null); Say("Cache claimed for settlement"); }
-        if (!world.Access(LocalActor, c)) { Say($"Private · {Controls.Hint(Controls.People)} / Works to reassign"); return; }
+        if (!world.Access(LocalActor, c)) { Say($"Facility temporarily unavailable"); return; }
         if (world.Fields.ContainsKey(c)) { if (!world.Begin(LocalActor, c, world.FarmAction(world.Fields[c]))) Say("Growing, busy or missing seed"); return; }
         switch (world.At(c))
         {

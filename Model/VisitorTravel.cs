@@ -74,6 +74,7 @@ public partial class World
             if (eating)
             {
                 if (!ConsumeInnMeal(w, stop.Chest!.Value, tour.Food!)) return false;
+                ReceiveInnPayment(w, tour.Food!);
                 w.Stats.LastMeal = Elapsed;
                 StartPhase(w, tour with { Phase = VisitPhase.Resting, ResumeAt = Elapsed + MealSeconds, Food = null });
             }
@@ -94,7 +95,7 @@ public partial class World
     static int TileGap(Cell a, Cell b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
 
     Cell SettlementFocus() => Objects.Where(p => Data.Items.GetValueOrDefault(p.Value)?.Layer != null)
-        .Select(p => p.Key).Where(c => !interiors.ContainsKey(c) && !Unclaimed.Contains(c))
+        .Select(p => p.Key).Where(c => !interiors.ContainsKey(c))
         .OrderBy(c => TileGap(c, Starter)).ThenBy(c => c.Y).ThenBy(c => c.X)
         .Cast<Cell?>().FirstOrDefault() ?? Starter;
 

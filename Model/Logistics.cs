@@ -33,7 +33,7 @@ public partial class World
 
     public bool Transfer(Actor actor, Cell c, string id, bool deposit, int n)
     {
-        if (!IsControlled(actor) || Shops.ContainsKey(c) || !Access(actor, c) || !NearObject(actor, c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
+        if (!IsControlled(actor) || !Access(actor, c) || !NearObject(actor, c) || Locked.Contains(c) || !Chests.TryGetValue(c, out var chest)) return false;
         return deposit ? RoomFor(c, id) >= n && actor.Bag.Transfer(chest, id, n) : chest.Transfer(actor.Bag, id, n);
     }
 

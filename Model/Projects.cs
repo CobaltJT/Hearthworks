@@ -58,16 +58,16 @@ public partial class World
 
     bool Propose(Worker w, Cell c, string item, int cost, string benefit)
     {
-        if (cost > Policy.Budget || AvailableFunds < cost || Petitions.Any(p => p.Site == c) || !Material(item, out _) ||
+        if (Petitions.Any(p => p.Site == c) || !Material(item, out _) ||
             Route(Cell.At(w.Position), c) == null) return false;
-        Petitions.Add(new() { Sponsor = w.Id, Site = c, Item = item, Fee = cost, Benefit = benefit });
+        Petitions.Add(new() { Sponsor = w.Id, Site = c, Item = item, Fee = 0, Benefit = benefit });
         w.Mind.Note(Elapsed, "Requested " + item);
         return true;
     }
     public bool Commission(Actor actor, Cell c, string id, int rotation = 0)
     {
         if (Petitions.Count >= 24 || !CanPlan(actor, c, id, rotation) || Petitions.Any(p => PlacementTiles(c, id, rotation).Intersect(PlacementTiles(p.Site, p.Item, p.Rotation)).Any()) || Data.Items[id].Layer == "floor") return false;
-        var request = new Proposal { Site = c, Item = id, Rotation = rotation & 3, Sponsor = TownId, Fee = 4, Benefit = "Public facilities" };
+        var request = new Proposal { Site = c, Item = id, Rotation = rotation & 3, Sponsor = TownId, Fee = 0, Benefit = "Public facilities" };
         Petitions.Add(request);
         if (Approve(request)) return true;
         Petitions.Remove(request);
@@ -85,8 +85,6 @@ public partial class World
         var c = alternate ?? p.Site;
         ProjectError = "Site unavailable";
         if (p.Approved || !Petitions.Contains(p) || !PlacementTiles(c, p.Item, p.Rotation).All(Vacant) || Petitions.Any(other => other != p && PlacementTiles(c, p.Item, p.Rotation).Intersect(PlacementTiles(other.Site, other.Item, other.Rotation)).Any())) return false;
-        ProjectError = "Budget or funds insufficient";
-        if (p.Fee > Policy.Budget || AvailableFunds < p.Fee) return false;
         ProjectError = "Supply " + p.Item + " or free a station";
         if (!Material(p.Item, out var source)) return false;
         if (source is Cell station)
@@ -105,8 +103,6 @@ public partial class World
         var p = Petitions.FirstOrDefault(p => p.Site == c && p.Approved);
         if (p == null) return;
         Petitions.Remove(p);
-        if (builder != null && CanPay(TownId, Identity(builder), p.Fee))
-            Post(TownId, Identity(builder), p.Fee, "Building service");
         Residents.FirstOrDefault(w => w.Id == p.Sponsor)?.Mind.Note(Elapsed, (builder == null ? "Cancelled " : "Completed ") + p.Item);
     }
 }

@@ -36,23 +36,14 @@ public partial class World
         foreach (var room in Rooms.Where(r => r.Bedroom))
             foreach (var (cell, id) in room.Contents)
                 if (id == "bed") Beds.Add(cell);
-        foreach (var worker in Residents)
-            if (worker.Bed is Cell b && !Beds.Contains(b)) worker.Bed = null;
+        ReconcileHousing(false);
         UpdateOrders();
     }
 
     partial void UpdateOrders();
     partial void Work(float dt)
     {
-        var vacant = new HashSet<Cell>(Beds);
-        foreach (var w in Residents)
-            if (w.Bed is Cell b) vacant.Remove(b);
-        foreach (var w in Residents)
-            if (w.Bed == null && vacant.Count > 0)
-            {
-                w.Bed = vacant.First();
-                vacant.Remove(w.Bed.Value);
-            }
+        ReconcileHousing(true);
         Welcome(dt);
         RunTasks(dt);
     }

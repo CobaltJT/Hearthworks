@@ -238,7 +238,7 @@ public partial class Main
             .Concat(world.Locked.Select(c => "Reserved " + XY(c))).ToArray();
         TextAt(950, 309, $"Food {world.Food}   ·   {world.Eaten / mins:0.0}/min   ·   Beds {count}/{world.Beds.Count}", 15);
         TextAt(950, 333, $"Stations {world.Stations.Count}   ·   {world.Produced / mins:0.0} units/min   ·   Busy {world.BusySeconds / Math.Max(1, world.PopulationSeconds):P0}", 14);
-        TextAt(950, 357, $"Open orders {world.Orders.Values.Count(o => world.Demand(o) > 0)}   ·   Harvest {world.Gathering.Count}   ·   Plans {world.Plans.Count}", 14);
+        TextAt(950, 357, $"Crowns {world.AvailableFunds}   ·   Orders {world.Orders.Values.Count(o => world.Demand(o) > 0)}   ·   Plans {world.Plans.Count}", 14);
         if (count > 0)
         {
             person %= count;

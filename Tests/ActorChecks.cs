@@ -80,11 +80,11 @@ static class ActorChecks
         // Reach, inventory, ownership and wallets all identify the actor, not the founder.
         Cell chest = new(24, 16);
         Check(second.Bag.Add("chest", 1) && world.Place(second, chest, "chest") &&
-            second.Bag.Add("berry", 2) && world.AssignOwner(second, chest, second.Id), "second actor owns a chest");
-        Check(world.Transfer(second, chest, "berry", true, 1) && !world.Transfer(first, chest, "berry", false, 1),
+            second.Bag.Add("berry", 2) && !world.AssignOwner(second, chest, second.Id), "second actor owns a chest");
+        Check(world.Transfer(second, chest, "berry", true, 1) && world.Transfer(first, chest, "berry", false, 1),
             "private stock belongs to correct actor");
-        Check(world.Owner(chest) == "Co-builder" && world.GrantTo(second, chest, first.Id, Permit.Use), "grant identifies controlled actor");
-        Check(world.TransferFunds(first, second, 1) && world.Wallet(second).Balance == 1, "separate currency accounts");
+        Check(world.Owner(chest) == "Settlement" && !world.GrantTo(second, chest, first.Id, Permit.Use), "grant identifies controlled actor");
+        Check(!world.TransferFunds(first, second, 1) && world.Wallet(second).Balance == 0, "separate currency accounts");
 
         first.Hunger = 30; second.Hunger = 80;
         Check(first.Bag.Add("bread", 1) && second.Bag.Add("bread", 1) &&
@@ -98,8 +98,8 @@ static class ActorChecks
         var loadedSecond = loaded.ControlledActors.Single(a => a.Id == secondId);
         Check(loaded.Founder.Id == first.Id && loadedSecond.Bag["wood"] == second.Bag["wood"] &&
             loadedSecond.Bag["berry"] == 1 && loadedSecond.Position == second.Position &&
-            loadedSecond.Hunger == second.Hunger && loaded.Owner(chest) == "Co-builder" &&
-            loaded.Wallet(loadedSecond).Balance == 1 && loaded.Access(loaded.Founder, chest), "durable actor state survives save");
+            loadedSecond.Hunger == second.Hunger && loaded.Owner(chest) == "Settlement" &&
+            loaded.Wallet(loadedSecond).Balance == 0 && loaded.Access(loaded.Founder, chest), "durable actor state survives save");
         Check(loaded.CraftFor(loadedSecond) == null && loaded.Uses.Count == 0 && loaded.Locked.Count == 0 &&
             loaded.Founder.Bag["bread"] == 1, "interrupted work safe at restore");
         loaded.Audit();

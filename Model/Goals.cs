@@ -18,7 +18,7 @@ public class Mind
     public string Goal = "Find work", Why = "Available", LastFailure = "", Profession = "Laborer";
     public float Next, Committed, ProfessionalUntil, NextSocial, NextProject, NextMove, FailedUntil;
     public bool Stay;
-    public Cell? Workplace, BlockedSite;
+    public Cell? Workplace, BlockedSite, AssignedBedroom;
     public float SkipUntil;
     public Dictionary<string, float> Scores = new();
     public List<string> History = new();
@@ -81,7 +81,7 @@ public partial class World
             ReviewProjects(w);
         }
         m.Scores.Clear();
-        var work = m.Workplace != null ? "Earn wages" : "Practice " + (w.Stats.Favorite ?? Data.Society.Careers[m.Profession].Category);
+        var work = m.Workplace != null ? "Work at post" : "Practice " + (w.Stats.Favorite ?? Data.Society.Careers[m.Profession].Category);
         float baseline = Policy.Mode == Control.Mixed ? 30 : 16;
         var options = new List<Option> { new(work, baseline + m.Ambition + (m.Workplace != null ? 8 : 0), "Work commitment") };
         if (Elapsed >= m.FailedUntil) Opportunities(w, options);
@@ -91,7 +91,7 @@ public partial class World
         var top = options.MaxBy(o => o.Score)!;
         if (top.Site == null)
         {
-            // If there is no feasible paid or productive task, try the next goal.
+            // If there is no feasible productive task, try the next goal.
             Assign(w);
             if (w.Job != null) return true;
             top = options.Where(o => o.Site != null).MaxBy(o => o.Score);

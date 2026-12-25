@@ -65,14 +65,14 @@ public partial class World
             ["level"] = levels.Values.DefaultIfEmpty().Max() / 3f,
             ["capacity"] = Unit(Openings.Keys.Sum(Slots) / 3f),
             ["variety"] = Unit(levels.Where(p => p.Value >= 2).Select(p => At(p.Key)).Distinct().Count() / 3f),
-            ["wage"] = Unit(Openings.Values.Select(p => p.Wage).DefaultIfEmpty().Max() / 8f),
-            ["prosperity"] = Unit(Furniture.Values.Sum(f => f.Value) / 400f + Stations.Count * .06f + Math.Min(.2f, AvailableFunds / 1000f) + Shops.Count * .1f)
+            ["wage"] = 0,
+            ["prosperity"] = Unit(Furniture.Values.Sum(f => f.Value) / 400f + Stations.Count * .06f)
         };
         ReviewInns();
         var cfg = Data.Culture;
         var foodSecurity = Unit(food / (3f * (n + 1) * Data.FoodPerResident));
         var housing = Unit((float)Beds.Count / Math.Max(4, n + 1));
-        var commerce = Unit(Shops.Count / 2f);
+        var commerce = Unit(PublicInns / 2f);
         var opportunities = Unit(Stations.Count / 5f + Openings.Keys.Sum(Slots) / 8f);
         var status = Unit(.30f * foodSecurity + .22f * housing + .18f * commerce +
                           .15f * opportunities + .10f * Unit(n / 8f) + .05f * Unit(MetricsTown["garden"]) -
@@ -90,12 +90,12 @@ public partial class World
         var career = Data.Society.Careers[s.Interest];
         var from = Cell.At(w.Position);
         Cell? post = resident ? w.Mind.Workplace : null;
-        if (!resident) post = Openings.Values.Where(p => p.Career == s.Interest && Slots(p.Site) > 0 && p.Wage <= AvailableFunds && Access(w, p.Site))
-            .OrderByDescending(p => Level(p.Site) * 10 + p.Wage).Where(p => Accessible(from, p.Site)).Select(p => (Cell?)p.Site).FirstOrDefault();
+        if (!resident) post = Openings.Values.Where(p => p.Career == s.Interest && Slots(p.Site) > 0 && Access(w, p.Site))
+            .OrderByDescending(p => Level(p.Site) * 10).Where(p => Accessible(from, p.Site)).Select(p => (Cell?)p.Site).FirstOrDefault();
         var job = post is Cell site ? Openings.GetValueOrDefault(site) : null;
         int level = job != null && job.Career == s.Interest && Accessible(from, job.Site) ? Level(job.Site) : 0;
         var best = new Prospect(null, post, 0, "Need reachable vacant bed");
-        IEnumerable<Cell> beds = resident ? w.Bed is Cell b ? new[] { b } : Array.Empty<Cell>() : Beds.Where(c => !Residents.Any(a => a.Bed == c) && !Locked.Contains(c));
+        IEnumerable<Cell> beds = resident ? w.Bed is Cell b ? new[] { b } : Array.Empty<Cell>() : Beds.Where(c => VacantBed(c));
         foreach (var bed in beds)
         {
             if (!interiors.TryGetValue(bed, out var room) || !Access(w, bed) || !Accessible(from, bed)) continue;
@@ -109,7 +109,7 @@ public partial class World
                 ["value"] = Furniture[room].Value,
                 ["level"] = level,
                 ["comfort"] = Evaluate(room).Value,
-                ["wage"] = job?.Wage ?? 0
+                ["wage"] = 0
             };
             string reason = "Welcome";
             foreach (var (metric, min) in f.Minimum)
@@ -130,7 +130,7 @@ public partial class World
                 _ => factors.TryGetValue(key, out int v) ? v / 100f : MetricsTown.GetValueOrDefault(key)
             };
             float score = 42 + f.Weights.Sum(p => scaled(p.Key) * p.Value) * .6f + factors["comfort"] * .12f +
-                (career.Category == s.Favorite ? 3 : 0) + (job == null ? 0 : Math.Min(8, job.Wage) * w.Mind.Ambition * .25f);
+                (career.Category == s.Favorite ? 3 : 0);
             if (!resident)
             {
                 score += Reputation.GetValueOrDefault(s.Faction) * .4f;

@@ -34,29 +34,14 @@ public partial class World
         s.Comfort += (Math.Clamp(target + (s.Culture - 50) * .2f, 0, 100) - s.Comfort) * Math.Min(1, dt * .1f);
     }
 
-    public bool Shared(Cell c) => !Shops.ContainsKey(AnchorAt(c)) && !Unclaimed.Contains(AnchorAt(c)) && !Owners.ContainsKey(AnchorAt(c));
+    public bool Shared(Cell c) => true;
     public bool Access(Actor a, Cell c) => May(a, c, Permit.Use);
-    public string Owner(Cell c)
-    {
-        c = AnchorAt(c);
-        return Unclaimed.Contains(c) ? "Unclaimed" : !Owners.TryGetValue(c, out var id) ? "Shared" :
-            controlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ?? Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Private";
-    }
-    // Manually controlled actors can administer town assignments even when a resident has private use.
-    public bool AssignOwner(Actor actor, Cell c, Guid? owner) => IsControlled(actor) && NearObject(actor, c) && ChangeTitle(AnchorAt(c), owner);
-    bool ChangeTitle(Cell c, Guid? owner)
-    {
-        if (Shops.ContainsKey(c) || Locked.Contains(c) || (!Chests.ContainsKey(c) && !Stations.ContainsKey(c))) return false;
-        if (owner != null && !controlledActors.Any(a => a.Id == owner) && !Residents.Any(w => w.Id == owner)) return false;
-        CloseOffice(c); Grants.RemoveAll(g => g.Site == c);
-        Unclaimed.Remove(c);
-        if (owner == null) Owners.Remove(c); else Owners[c] = owner.Value;
-        return true;
-    }
+    public string Owner(Cell c) => "Settlement";
+    public bool AssignOwner(Actor actor, Cell c, Guid? owner) => false;
     public bool Allowed(Actor a, Cell c, string id)
     {
         if (a.Stats.LeaveAt > 0) return false;
-        if (Shops.ContainsKey(c) || !Access(a, c) || Chests[c][id] == 0) return false;
+        if (!Access(a, c) || Chests[c][id] == 0) return false;
         if (IsControlled(a) && Foods.Contains(id) || !Shared(c)) return true;
         if (Restricted.Contains(id) || Stock(id) <= Reserve.GetValueOrDefault(id)) return false;
         if (!Foods.Contains(id)) return true;

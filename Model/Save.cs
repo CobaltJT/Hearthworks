@@ -134,7 +134,7 @@ public partial class World
         if (save.Region is Region region)
         {
             w.Seed = region.Seed; w.Landscape = new(region.Ground); w.Depleted = new(region.Depleted);
-            w.Groves = region.Groves; w.Unclaimed = new(region.Unclaimed); w.Owners = new(region.Owners);
+            w.Groves = region.Groves; // Legacy ownership is intentionally discarded.
             w.Reserve = region.Reserve; w.Consumed = region.Consumed; w.Restricted = region.Restricted; w.TravelLimit = region.TravelLimit;
             foreach (var bed in region.Fields)
             {
@@ -145,8 +145,12 @@ public partial class World
         if (save.Version >= 3)
         {
             var state = save.Society ?? throw new InvalidDataException("Missing society");
-            w.Policy = state.Policy; w.Money = state.Money; w.Grants = state.Grants; w.Petitions = state.Projects;
-            w.Shops = new(state.Markets); w.Openings = state.Posts.ToDictionary(p => p.Site);
+            w.Policy = state.Policy; w.Money = state.Money; w.Petitions = state.Projects;
+            foreach (var project in w.Petitions) project.Fee = 0;
+            w.Openings = state.Posts.ToDictionary(p => p.Site, p => p with { Wage = 0 });
+            var treasury = w.Money.Get(TownId);
+            w.Money.Accounts.Clear(); w.Money.Accounts[TownId] = treasury; w.Money.Issued = treasury.Balance;
+            w.Money.Journal.RemoveAll(e => e.Purpose != "Inn meal" && e.Purpose != "Developer");
             foreach (var worker in w.Residents) worker.Effects = state.Effects[worker.Id].Restore();
             if (w.Money.Accounts.Values.Sum(a => (long)a.Balance) != w.Money.Issued ||
                 w.Money.Accounts.Values.Any(a => a.Balance < 0) || w.AvailableFunds < 0)

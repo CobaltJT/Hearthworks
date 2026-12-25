@@ -263,12 +263,7 @@ public partial class Main
         if (!Browse(sites.Length, "Work / storage")) return;
         var c = sites[index];
         Row(325, $"{NameOf(world.At(c)!)}   {XY(c)}   /   Visit", () => TargetSite(c));
-        Row(375, "Owner   " + world.Owner(c) + "   >", () =>
-        {
-            Guid?[] choices = new Guid?[] { null }.Concat(world.ControlledActors.Select(a => (Guid?)a.Id)).Concat(world.Residents.Select(w => (Guid?)w.Id)).ToArray();
-            int i = world.Owners.TryGetValue(c, out var id) ? Array.IndexOf(choices, id) : 0;
-            if (!world.AssignOwner(LocalActor, c, world.Unclaimed.Contains(c) ? null : choices[(i + 1) % choices.Length])) Say("Move closer and wait for idle");
-        });
+        Note(390, "Settlement property");
         if (world.Orders.TryGetValue(c, out var order))
         {
             Note(455, Describe(order)); Note(490, order.Status); Note(525, "Outstanding   " + world.Demand(order));
@@ -276,7 +271,6 @@ public partial class Main
         else if (world.Chests.TryGetValue(c, out var chest)) Note(455, "Space free   " + chest.Free);
         else Note(455, "No standing order");
         Note(615, "Visit in reach to edit settings.");
-        Note(645, "Owner cycles shared / you / residents.");
     }
     IEnumerable<(string Text, string Section, Cell? Site)> Alerts()
     {

@@ -6,13 +6,15 @@ using System.Collections.Generic;
 
 public partial class Main
 {
-    readonly string[] societyPages = { "Goals", "History", "Jobs", "Homes", "Rights", "Market", "Social", "Projects", "Council", "Accounts", "Journal", "Monitor" };
-    int goods, partner, profession, slots = 1, offerPay = -1, ask = 2, bid = 1;
+    readonly string[] societyPages = { "Goals", "History", "Jobs", "Homes", "Social", "Projects", "Council", "Treasury", "Journal", "Monitor" };
+    int goods, partner, profession, slots = 1;
     bool meals;
+    int homeIndex;
+    public int ManualBedroomCount() => world.Residents.Count(w => w.Mind.AssignedBedroom != null);
     Cell? commission;
     string Merchandise => InventoryItems.ElementAt(goods % InventoryItems.Length).Key;
     string Who(Guid id) => id == World.TownId ? "Town" : world.ControlledActors.FirstOrDefault(a => a.Id == id)?.Stats.Name ??
-        world.Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Former member";
+        world.Residents.FirstOrDefault(w => w.Id == id)?.Stats.Name ?? "Visitor / former member";
     void Action(bool ok, string error = "Check access, distance or reservations") => Say(ok ? "Done" : error);
     void Pair(int y, string left, Action a, string right, Action b)
     {
@@ -43,7 +45,7 @@ public partial class Main
                 Note(458, "Failure   " + (w.Failure != "" ? w.Failure : mind.LastFailure));
                 Note(484, $"Social {mind.Sociability}   Ambition {mind.Ambition}");
                 Note(510, mind.Workplace is Cell job && world.Openings.TryGetValue(job, out var post) ?
-                    $"Town post {XY(job)}   ·   {post.Wage} / job" : "Independent");
+                    $"Town post {XY(job)}   ·   {post.Career}" : "Independent");
                 Note(536, $"Commitment {Math.Max(0, mind.Committed - world.Elapsed):0}s");
                 int y = 573;
                 foreach (var (goal, value) in mind.Scores.Take(5)) { Note(y, $"{goal}  {value:0.0}"); y += 24; }
@@ -56,22 +58,14 @@ public partial class Main
                 break;
             case "Homes": Homes(resident!); break;
             case "Jobs": JobsPanel(); break;
-            case "Rights": Rights(); break;
-            case "Market": Counter(); break;
             case "Social": Visit(resident!); break;
             case "Projects": ProjectsPanel(); break;
             case "Council": Council(); break;
-            case "Accounts":
-                var accounts = list.Select(a => a.Id).Prepend(Guid.Empty).Prepend(World.TownId).ToArray();
-                Browse(accounts.Length, "Account");
-                var id = accounts[index]; var balance = world.Money.Get(id);
-                TextAt(950, 344, Who(id) + "    " + balance.Balance + " crowns", 18, Gold);
-                Note(388, $"In {balance.Income}    Out {balance.Spent}    Wages {balance.Wages}");
-                Note(420, $"Bought {balance.Bought}    Sold {balance.Sold}");
-                Note(466, $"All grants {world.Money.Issued}   ·   Retired 0");
-                Note(496, "Available public funds   " + world.AvailableFunds);
-                if (id != Guid.Empty) Row(535, "Give 5 from founder", () => Action(world.TransferFunds(LocalActor, id == World.TownId ? null : list[index - 2], 5)));
-                Note(615, "Recipients must be nearby to receive gifts.");
+            case "Treasury":
+                TextAt(950, 344, "Settlement   " + world.AvailableFunds + " crowns", 18, Gold);
+                Note(388, "Visitors pay for completed inn meals.");
+                Note(420, "Berries 2 · Greens 3 · Bread 4 · Meal 5");
+                Note(466, "Currency has no effect yet.");
                 break;
             case "Journal":
                 var journal = world.Money.Journal;
@@ -86,7 +80,7 @@ public partial class Main
             case "Monitor":
                 var m = world.Metrics;
                 int at = 300;
-                foreach (var (title, meter) in new[] { ("Goals", m.Goals), ("Planning", m.Plans), ("Economy", m.Markets), ("Social", m.Social), ("Projects", m.Projects), ("Permissions", m.Rights) })
+                foreach (var (title, meter) in new[] { ("Goals", m.Goals), ("Planning", m.Plans), ("Social", m.Social), ("Projects", m.Projects) })
                 { Note(at, $"{title}    {meter.Calls}   ·   {meter.Milliseconds:0.00} ms total"); at += 46; }
                 Note(630, $"Since last load. {Controls.Hint(Controls.People)} → Timing for tick cost.");
                 break;
@@ -108,11 +102,25 @@ public partial class Main
         Note(410, "Food target   " + members.Length * world.Data.FoodPerResident);
         PickWorker(438);
         Pair(487, "Join family", () => Action(world.Join(w, world.Residents[partner])), "Live alone", () => w.Mind.Family = Guid.NewGuid());
-        Note(562, w.Bed is Cell b ? "Occupies " + XY(b) : "No housing");
-        Row(590, "Move to next vacant bed", () => Action(world.Beds.Any(c => c != w.Bed && world.MoveHome(w, c, true)), "No reachable vacancy"));
-        Row(638, "Stay in place   " + w.Mind.Stay, () => w.Mind.Stay = !w.Mind.Stay, w.Mind.Stay);
-        Note(717, "Members share access to private chests.");
-        Note(745, "Living here does not confer ownership.");
+        var bedrooms = world.Rooms.Where(room => room.Bedroom).ToArray();
+        var assigned = world.AssignedRoom(w);
+        Note(548, w.Mind.AssignedBedroom is Cell anchor
+            ? $"Assigned: {XY(anchor)}" + (w.Bed == null ? " (waiting)" : "")
+            : w.Bed is Cell b ? "Auto bed " + XY(b) : "No housing");
+        if (bedrooms.Length > 0)
+        {
+            homeIndex %= bedrooms.Length;
+            var room = bedrooms[homeIndex];
+            var site = room.Contents.First(p => p.Value == "bed").Key;
+            var owner = world.BedroomOwner(room);
+            Row(578, $"Bedroom {homeIndex + 1}/{bedrooms.Length} · {XY(site)} >", () => homeIndex = (homeIndex + 1) % bedrooms.Length, assigned == room);
+            Note(635, owner == null ? "Unassigned room" : "Reserved for " + owner.Stats.Name);
+            Pair(653, "Assign bedroom", () => Action(world.AssignBedroom(w, site), "Room assigned or inaccessible"),
+                "Locate room", () => Locate(site));
+        }
+        else Note(592, "Build an enclosed bedroom first.");
+        Row(712, "Unassign / automatic beds", () => Action(world.UnassignBedroom(w), "No manual assignment"), w.Mind.AssignedBedroom != null);
+        Note(773, "Room assignment does not confer ownership.");
     }
     void JobsPanel()
     {
@@ -120,68 +128,19 @@ public partial class Main
         var site = world.Stations.Keys.ElementAt(index);
         var careers = world.Data.Society.Careers.Where(k => k.Value.Site == null || k.Value.Site == world.At(site)).Select(k => k.Key).ToArray();
         profession %= careers.Length;
-        int pay = offerPay < 0 ? world.Policy.Wage : offerPay;
         Row(315, NameOf(world.At(site)!) + "   " + XY(site), () => Locate(site));
         Row(365, "Offer    " + careers[profession] + "   >", () => profession = (profession + 1) % careers.Length);
-        Pair(412, "Seats   " + slots, () => slots = slots % 8 + 1, "Pay per job   " + pay, () => offerPay = (pay + 1) % 11);
+        Row(412, "Seats   " + slots, () => slots = slots % 8 + 1);
         Row(459, "Meal benefit   " + meals, () => meals = !meals, meals);
-        Pair(510, "Publish", () => Action(world.Offer(LocalActor, site, careers[profession], slots, pay, meals)), "Close", () => Action(world.Offer(LocalActor, site, "Laborer", 0, 0, false)));
+        Pair(510, "Publish", () => Action(world.Offer(LocalActor, site, careers[profession], slots, 0, meals)), "Close", () => Action(world.Offer(LocalActor, site, "Laborer", 0, 0, false)));
         if (world.Openings.TryGetValue(site, out var job))
         {
-            Note(590, $"{job.Career}    {job.Seats} posts    {job.Wage} crowns");
+            Note(590, $"{job.Career}    {job.Seats} posts");
             int y = 620;
             foreach (var employee in world.Residents.Where(w => w.Mind.Workplace == site).Take(6))
             { Note(y, employee.Stats.Name); y += 24; }
         }
         else Note(590, "Stand beside a shared station to hire.");
-    }
-    void Rights()
-    {
-        var sites = world.Chests.Keys.Concat(world.Stations.Keys).Concat(world.Beds).Distinct().ToArray();
-        if (!Browse(sites.Length, "Property")) return;
-        Cell c = sites[index];
-        Row(320, NameOf(world.At(c)!) + "   " + XY(c), () => Locate(c));
-        Note(390, "Owner   " + world.Owner(c) + (world.Locked.Contains(c) ? "   / reserved" : ""));
-        if (world.Residents.Count == 0) return;
-        PickWorker(414);
-        var w = world.Residents[partner];
-        var site = world.Beds.Contains(c) ? world.Rooms.First(r => r.Cells.Contains(c)).Cells.Where(cell => world.At(cell) == null).ToArray() : new[] { c };
-        if (site.Length == 0) { Note(500, "No vacant interior cells."); return; }
-        foreach (Permit bit in new[] { Permit.Use, Permit.Modify, Permit.Transfer })
-        {
-            var current = world.Grants.FirstOrDefault(g => g.Site == site[0] && g.Holder == w.Id)?.Rights ?? Permit.None;
-            Row(480 + (bit == Permit.Use ? 0 : bit == Permit.Modify ? 50 : 100), bit + "   " + current.HasFlag(bit), () =>
-            {
-                Action(site.All(cell => world.GrantTo(LocalActor, cell, w.Id, current ^ bit)));
-            }, current.HasFlag(bit));
-        }
-        Note(660, "Grants add rights to normal access.");
-        Note(692, "Beds target empty interior tiles.");
-        Note(724, $"{Controls.Hint(Controls.People)} → Works assigns ownership.");
-    }
-
-    void Counter()
-    {
-        if (!Browse(world.Chests.Count, "Counter")) return;
-        var c = world.Chests.Keys.ElementAt(index);
-        var id = Merchandise;
-        Row(315, "Chest   " + XY(c) + "   ·   " + world.Owner(c), () => Locate(c));
-        if (!world.Shops.TryGetValue(c, out var shop))
-        {
-            Row(375, "Convert shared chest to town stall", () => Action(world.Market(LocalActor, c, true)));
-            Note(452, "Stock before opening, or sell to it.");
-            Note(483, "Stall stock leaves the public inventory.");
-            return;
-        }
-        ItemPicker(368);
-        Note(435, $"At stall {world.Chests[c][id]}   Pack {Bag[id]}   Funds {world.Wallet(LocalActor).Balance}");
-        Pair(457, "Ask    " + ask, () => ask = (ask + 1) % 16, "Bid    " + bid, () => bid = (bid + 1) % 16);
-        Row(506, "Set prices   ·   zero disables", () => Action(bid <= ask || ask == 0 ? world.Price(LocalActor, c, id, ask) && world.Price(LocalActor, c, id, bid, true) : false, "Check prices and access"));
-        Pair(555, "Buy    " + shop.Prices.GetValueOrDefault(id), () => { if (!world.Trade(LocalActor, c, id, true)) Say(world.TradeError); },
-            "Sell    " + shop.Requests.GetValueOrDefault(id), () => { if (!world.Trade(LocalActor, c, id, false)) Say(world.TradeError); });
-        Note(625, $"Town funds {world.AvailableFunds}    Missed {shop.Missed}");
-        Row(655, "Close and return stock to town", () => Action(world.Market(LocalActor, c, false)));
-        Note(735, "Trade and set prices beside the chest.");
     }
     void Visit(Worker w)
     {
@@ -201,13 +160,13 @@ public partial class Main
     {
         Row(310, "Choose tile for public " + NameOf(selected), () => { commission = null; choosingSite = true; });
         Note(375, commission is Cell target ? "Site   " + XY(target) : $"Select a part with {Controls.Hint(Controls.Plan)}, then a map tile.");
-        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected, planRotation), "Check proximity, budget and supply"));
+        Row(400, "Commission at marked tile", () => Action(commission is Cell c && world.Commission(LocalActor, c, selected, planRotation), "Check proximity, space and supply"));
         if (world.Petitions.Count == 0) { Note(485, "No requests yet"); return; }
         Browse(world.Petitions.Count, "Project");
         var p = world.Petitions[index];
         Row(461, Who(p.Sponsor) + "   ·   " + XY(p.Site), () => Locate(p.Site));
         Note(531, p.Benefit);
-        Note(561, $"{BuildMaterials(p.Item)}   ·   {p.Fee} crowns");
+        Note(561, $"{BuildMaterials(p.Item)}");
         if (p.Approved) { Note(610, world.Plans[p.Site].Ready ? "Awaiting builder" : "Awaiting delivery"); return; }
         Pair(598, "Approve", () => Action(world.Approve(p), world.ProjectError), "Reject", () => Action(world.Reject(p)));
         Row(652, "Approve at marked tile", () => Action(commission is Cell c && world.Approve(p, c), "Choose an open tile within policy"));
@@ -220,11 +179,9 @@ public partial class Main
         Row(320, "Recruit   " + p.Recruit, () => p.Recruit = !p.Recruit, p.Recruit);
         Row(370, "Free public food   " + p.PublicFood, () => p.PublicFood = !p.PublicFood, p.PublicFood);
         Row(420, "Emergency stock    " + p.Emergency, () => p.Emergency = (p.Emergency + 1) % 21);
-        Row(470, "New job wage    " + p.Wage, () => { p.Wage = (p.Wage + 1) % 11; offerPay = -1; });
         Row(520, "Resident proposals   " + p.Proposals, () => p.Proposals = !p.Proposals, p.Proposals);
-        Row(570, "Project cap    " + p.Budget, () => p.Budget = (p.Budget + 1) % 21);
         Row(620, "Public leisure   " + p.Facilities, () => p.Facilities = !p.Facilities, p.Facilities);
-        Note(713, "Approved commitments remain funded.");
+        Note(713, "Projects consume materials, not money.");
         Note(745, "Explicit orders work in all modes.");
     }
 }

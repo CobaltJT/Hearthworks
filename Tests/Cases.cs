@@ -90,18 +90,10 @@ static class Cases
             Expect(a,"harvest feeds stove",true,counts.GetValueOrDefault("harvest/wheat")>0&&counts.GetValueOrDefault("produced/bread")>0);
             Expect(a,"wheat conserved",counts["harvest/wheat"]-counts["input/wheat"],lab.State.Inventories().Sum(b=>(long)b["wheat"]));
         }),
-        new("wages","economic",3600,"Market settlement and payroll",(lab,t,a)=>{
+        new("wages","economic",3600,"Shared stock and unpaid production",(lab,t,a)=>{
             var w=lab.State;
-            if(t==0){
-                lab.Execute("move player 31 30");
-                int coins=w.Wallet(w.Founder).Balance;
-                Expect(a,"invalid trade",false,w.Trade(w.Founder,new(31,29),"stone",true));
-                Expect(a,"balance unchanged",coins,w.Wallet(w.Founder).Balance);
-                Expect(a,"purchase",true,w.Trade(w.Founder,new(31,29),"bread",true));
-                Expect(a,"price",coins-2,w.Wallet(w.Founder).Balance);
-                Expect(a,"purchase delivered",1,w.Founder.Bag["bread"]);
-            }
-            if(t==3600)Expect(a,"wage paid",true,lab.Trace.Counts.GetValueOrDefault("payment/Wage")>0);
+            if(t==0)Expect(a,"no trade",false,w.Trade(w.Founder,new(31,29),"bread",true));
+            if(t==3600)Expect(a,"no wages",0L,lab.Trace.Counts.GetValueOrDefault("payment/Wage"));
         }),
         new("retention","crisis",6000,"Recover within grace and allow others to leave",(lab,t,a)=>{
             if(t==300){

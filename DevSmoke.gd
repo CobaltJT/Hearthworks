@@ -71,9 +71,9 @@ func run():
         if game.LabStatus() == "lab:4440:1:0":
             break
         await process_frame
-    if game.LabStatus() != "lab:4440:1:0" or game.LabGuestCount() != 0 or game.LabMealsEaten() != 1:
+    if game.LabStatus() != "lab:4440:1:0" or game.LabGuestCount() != 0 or game.LabMealsEaten() != 1 or game.LabTreasury() != 5:
         return fail("visitor leaves after its trip")
-    print("PASS inn template, no opening countdown, meal and departure")
+    print("PASS inn template, no opening countdown, meal payment and departure")
     command("items player bread 1")
     command("set player hunger 100")
     key(KEY_F1)
@@ -94,7 +94,7 @@ func run():
         if game.LabStatus() == "lab:4920:1:0":
             break
         await process_frame
-    if game.LabStatus() != "lab:4920:1:0" or game.PackCount("bread") != 0 or game.ActiveProgress() >= 0:
+    if game.LabStatus() != "lab:4920:1:0" or game.PackCount("bread") != 0 or game.ActiveProgress() >= 0 or game.LabTreasury() != 5:
         return fail("Player meal completes and progress disappears")
     print("PASS player Eat button, timed meal, progress ring and hunger recovery")
     quit()

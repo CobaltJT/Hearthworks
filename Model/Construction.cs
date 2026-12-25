@@ -121,7 +121,7 @@ public partial class World
     public bool Remove(Actor actor, Cell c)
     {
         c = AnchorAt(c);
-        if (!IsControlled(actor) || Shops.ContainsKey(c) || !May(actor, c, Permit.Modify)) return false;
+        if (!IsControlled(actor) || !May(actor, c, Permit.Modify)) return false;
         if (Stations.TryGetValue(c, out var station) && !station.Empty) return false;
         if (!NearObject(actor, c) || SiteLocked(c) || Natural(c) ||
             (Chests.TryGetValue(c, out var chest) && chest.Items.Count > 0)) return false;

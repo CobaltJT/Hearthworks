@@ -89,16 +89,16 @@ static class VisitorChecks
             if (a.VisitActivity == VisitPhase.Eating && eatingAt < 0)
             {
                 eatingAt = first.Elapsed;
-                Check(first.Chests[new Cell(23, 12)]["meal"] == 12, "food only consumed at meal completion");
+                Check(first.AvailableFunds == 0 && first.Chests[new Cell(23, 12)]["meal"] == 12, "food only consumed at meal completion");
                 var restored = World.Load(guaranteed, first.Save());
                 Check(restored.Visitors.Single().Tour == a.Tour, "active itinerary persisted");
                 for (int j = 0; j < 340; j++) { restored.Tick(.1f); restored.Audit(); }
-                Check(restored.Chests[new Cell(23, 12)]["meal"] == 11, "restored guest finishes exactly one meal");
+                Check(restored.AvailableFunds == 5 && restored.Chests[new Cell(23, 12)]["meal"] == 11, "restored guest finishes exactly one meal");
             }
             if (a.VisitActivity == VisitPhase.Resting && restingAt < 0)
             {
                 rested = true; restingAt = first.Elapsed;
-                Check(first.Chests[new Cell(23, 12)]["meal"] == 11, "one guest meal consumed");
+                Check(first.AvailableFunds == 5 && first.Chests[new Cell(23, 12)]["meal"] == 11, "one guest meal consumed");
                 Check(restingAt - eatingAt >= 14.8f, "meal takes fifteen seconds");
             }
             if (a.VisitActivity == VisitPhase.Leaving && leftAt < 0)
@@ -110,6 +110,22 @@ static class VisitorChecks
         var end = Cell.At(a.Position);
         Check(rested && a.Stats.LastRest > 0 && a.Position != start && first.Visitors.Count == 0, "visit, inn rest, and departure");
         Check((end.X is 0 or World.Width - 1 || end.Y is 0 or World.Height - 1) && first.Elapsed < a.Stats.LeaveAt, "walk out to the map edge before failsafe");
+        foreach (var food in new[] { "berry", "greens", "bread", "meal" })
+        {
+            var paid = Lab(data, true);
+            var supply = paid.Chests[new Cell(23, 12)];
+            supply.Remove("meal", 12); supply.Add(food, 2);
+            paid.EvaluateTown(); var guest = paid.Visit()!;
+            for (int i = 0; i < 1800 && guest.VisitActivity != VisitPhase.Eating; i++) paid.Tick(.1f);
+            Check(guest.VisitActivity == VisitPhase.Eating && paid.AvailableFunds == 0, "no prepayment");
+            var canceled = World.Load(data, paid.Save());
+            canceled.Command("remove v0"); canceled.Tick(16);
+            Check(canceled.AvailableFunds == 0 && canceled.Chests[new Cell(23, 12)][food] == 2, "canceled visit not charged");
+            for (int i = 0; i < 200 && guest.VisitActivity == VisitPhase.Eating; i++) paid.Tick(.1f);
+            Check(paid.AvailableFunds == World.InnPrice(food) && supply[food] == 1, "completed meal price " + food);
+            var saved = World.Load(data, paid.Save()); saved.Tick(16);
+            Check(saved.AvailableFunds == World.InnPrice(food), "paid meal not charged twice after load");
+        }
         var ordinary = Lab(data, true);
         int tourists = 0;
         for (int i = 0; i < 24; i++)

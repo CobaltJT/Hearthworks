@@ -859,8 +859,8 @@
     "SocialInterval": 32,
     "ProjectInterval": 60,
     "CareerInterval": 90,
-    "Treasury": 500,
-    "Founder": 80,
+    "Treasury": 0,
+    "Founder": 0,
     "Careers": {
       "Laborer": {
         "Role": "Gather",
@@ -991,7 +991,6 @@
         "size": 15,
         "value": 28,
         "prosperity": 20,
-        "wage": 10,
         "hardship": -3
       },
       "Minimum": {

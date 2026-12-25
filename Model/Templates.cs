@@ -107,7 +107,7 @@ public partial class World
                 if (layout.Name == "inn") Chests[c].Add("meal", 12);
                 if (layout.Name == "shop")
                 {
-                    Shops[c] = new(); Shops[c].Prices["bread"] = 2; Chests[c].Add("bread", 20);
+                    Chests[c].Add("bread", 20);
                 }
             }
         }

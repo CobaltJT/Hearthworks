@@ -61,7 +61,7 @@ public partial class World
     public World(Catalog data)
     {
         Data = data;
-        Issue(TownId, data.Society.Treasury); Issue(Guid.Empty, data.Society.Founder);
+        Issue(TownId, data.Society.Treasury);
         // Keep the small, deterministic constructor fixture; actual terrain is generated separately.
         for (int x = 2; x < LegacyWidth - 1; x += 3)
             for (int y = 2; y < LegacyHeight - 1; y += 3)

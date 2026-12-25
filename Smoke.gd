@@ -154,7 +154,7 @@ func run():
         await process_frame
         print("PASS farm, grove, regional save and management tabs")
         key(KEY_H)
-        for i in range(12):
+        for i in range(10):
             await process_frame
             await process_frame
             click(975+105*(i%3), 70+45*floori(i/3.0))
@@ -162,11 +162,11 @@ func run():
             await process_frame
             if i == 2:
                 click(990, 525)
-            if i == 8:
+            if i == 6:
                 click(995, 285)
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
-        if snapshot.Version != 6 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2:
+        if snapshot.Version != 6 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2 or snapshot.Society.Posts[0].Wage != 0:
             return fail("Job offer and council mode")
         key(KEY_F9)
         print("PASS society pages, employment offer and council policy")

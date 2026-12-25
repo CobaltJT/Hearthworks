@@ -55,7 +55,7 @@ public partial class World
         }
         world.Objects[cache] = "chest"; world.Chests[cache] = new(100); world.Policies[cache] = new();
         world.Chests[cache].Add("hammer", 1); world.Chests[cache].Add("cloth", 3);
-        world.Unclaimed.Add(cache);
+
         world.Changed();
         return world;
     }

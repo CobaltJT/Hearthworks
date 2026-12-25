@@ -72,7 +72,7 @@ public partial class World
             Visitors.Remove(w);
             if (!developer && (w.Stats.LastRest > 0 || controlledActors.Any(a => w.Stats.Bonds.ContainsKey(a.Id)))) Adjust(w.Stats.Faction, 1, "Public hospitality", w);
         }
-        w.Bed = w.Mind.Workplace = null;
+        w.Bed = w.Mind.Workplace = w.Mind.AssignedBedroom = null; w.Mind.Stay = false;
         Grants.RemoveAll(g => g.Holder == w.Id);
         foreach (var c in Owners.Where(p => p.Value == w.Id).Select(p => p.Key).ToArray()) Owners.Remove(c);
         Petitions.RemoveAll(p => p.Sponsor == w.Id && !p.Approved);

@@ -123,7 +123,8 @@ public partial class World
                 }
             case "money":
                 {
-                    Guid id = A(1) == "town" ? TownId : Identity(Person(A(1))); int delta = N(2, -10000000, 10000000);
+                    Need(A(1) == "town", "Only the settlement has currency");
+                    Guid id = TownId; int delta = N(2, -10000000, 10000000);
                     var account = Money.Get(id);
                     Need((long)account.Balance + delta <= int.MaxValue && (id == TownId ? AvailableFunds : account.Balance) >= -delta, "Insufficient unreserved balance or overflow");
                     account.Balance += delta; Money.Issued += delta; Money.Record(new(Elapsed, id, id, delta, "Developer", "")); Log?.Add(Elapsed, "devMoney", null, "", delta); break;

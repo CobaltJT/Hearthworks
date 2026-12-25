@@ -17,7 +17,7 @@ public static class Scenarios
         new("natural","Natural Settlement","Covenant gardens and wooden homes",3),
         new("prosperous","Prosperous Settlement","Luxury residences and trade",3),
         new("mixed","Mixed Settlement","Four cultures and varied homes",4),
-        new("economic","Economic Settlement","Wage labour, ownership and markets",6),
+        new("economic","Economic Settlement","Shared production and storage",6),
         new("crisis","Settlement in Crisis","Hunger and housing recovery",6),
         new("stress","Stress Test","Dense housing and busy work queues",100)
     };
@@ -29,7 +29,6 @@ public static class Scenarios
             throw new ArgumentException(spec.Id + $" requires population 0..250 and bounds 8..{World.Width} by 8..{World.Height}");
         var w = spec.Id == "empty" ? World.Generate(data, config.Seed) : new World(data) { Seed = config.Seed };
         if (spec.Id != "empty") w.Objects.Clear();
-        else foreach (var c in w.Unclaimed.ToArray()) { w.Objects.Remove(c); w.Chests.Remove(c); w.Policies.Remove(c); w.Unclaimed.Remove(c); }
         for (int x = 0; x < World.Width; x++) for (int y = 0; y < World.Height; y++)
                 if (x >= config.Width || y >= config.Height)
                 {
@@ -101,8 +100,7 @@ public static class Scenarios
             if (crisis) actor.Hunger = 96;
             if (spec.Id == "economic")
             {
-                w.TransferFunds(w.Founder, actor, i + 1);
-                if (i == 0) { w.Owners[new(12, 29)] = actor.Id; w.Grants.Add(new(new(12, 29), Guid.Empty, Permit.Use)); }
+
             }
             if (w.Openings.Count > 0 && (spec.Id == "mixed" ? i == 2 : i < 2)) w.Hire(actor, w.Openings.Keys.First());
         }
