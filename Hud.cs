@@ -72,10 +72,10 @@ public partial class Main
         Box(928, 0, 352, 800, "17292c");
         Box(928, 0, 3, 800, "e3a860");
         Box(300, 18, 420, 40, "16292aec");
-        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    {Controls.Hint(Controls.People)} Town   {Controls.Hint(Controls.Society)} Society   {Controls.Hint(Controls.Land)} Land   {Controls.Hint(Controls.Visitors)} Visitors", 15, Gold);
+        TextAt(315, 44, $"{(int)world.Hour:00}:{(int)(world.Hour % 1 * 60):00}    {Controls.Hint(Controls.People)} Town   {Controls.Hint(Controls.Society)} People   {Controls.Hint(Controls.Land)} Land   {Controls.Hint(Controls.Visitors)} Visitors", 15, Gold);
         if (world.NoticeUntil > world.Elapsed) { Box(300, 94, 420, 32, "16292aec"); TextAt(315, 116, world.Notice, 14, Gold); }
         if (Alerts().FirstOrDefault().Text is string alert)
-        { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, $"{Controls.Hint(Controls.People)} / Alerts    " + alert, 14); }
+        { Box(300, 58, 420, 30, "16292aec"); TextAt(315, 79, $"{Controls.Hint(Controls.People)} / Town    " + alert, 14); }
         if (tab == "Manage") { Almanac(); return; }
         TextAt(950, 37, "TRAVEL PACK", 17, Gold);
         TextAt(1170, 37, $"{Bag.Capacity - Bag.Free} / {Bag.Capacity}", 15, Muted);
@@ -95,7 +95,7 @@ public partial class Main
         }
         Button(950, 201, 99, $"{Controls.Hint(Controls.Craft)}   Craft", () => tab = "Craft", tab == "Craft");
         Button(1056, 201, 99, $"{Controls.Hint(Controls.Plan)}   Plan", () => tab = "Build", tab == "Build");
-        Button(1162, 201, 99, $"{Controls.Hint(Controls.Town)}   Town", () => tab = "Town", tab == "Town");
+        Button(1162, 201, 99, $"{Controls.Hint(Controls.Town)}   Town", () => Manage("Overview"), false);
         TextAt(950, 277, (tab == "Build" ? "PLAN" : tab.ToUpperInvariant()), 17, Gold);
         switch (tab)
         {
@@ -133,13 +133,15 @@ public partial class Main
                 else TextAt(950, 650, $"Plan: {NameOf(selected)} • {Controls.Hint(Controls.Primary)} tile", 15);
                 TextAt(950, 691, $"Approach a plan, {Controls.Hint(Controls.Interact)} to build.", 15, Gold);
                 TextAt(950, 716, $"{Controls.Hint(Controls.Secondary)} cancels or recovers.", 15, Muted);
-                TextAt(950, 742, "Floors are optional.", 15, Muted);
+                var part = world.Data.Items[selected];
+                if (part.Material != null)
+                    Note(742, $"{part.Material} · Value {part.Value} · Comfort {part.Comfort} · Decor {part.Decor} · Nature {part.Nature}");
+                else TextAt(950, 742, "Floors are optional.", 15, Muted);
                 TextAt(950, 768, $"{Controls.Hint(Controls.Cancel)} returns to interaction.", 15, Muted);
                 break;
             case "Actions": ActionList(); break;
             case "Chest": Storage(); break;
             case "Orders": Production(); break;
-            case "Town": Town(); break;
         }
     }
 
@@ -228,41 +230,4 @@ public partial class Main
 
     string Stacks(Inventory b) => string.Join(" ", b.Items.Select(p => $"{p.Value} {p.Key}"));
     static string XY(Cell c) => $"{c.X},{c.Y}";
-    void Town()
-    {
-        float mins = Math.Max(1, world.Elapsed) / 60;
-        var count = world.Residents.Count;
-        var lines = world.Orders.Select(p => XY(p.Key) + " " + Describe(p.Value) + " · " + p.Value.Status)
-            .Concat(world.Data.Items.Keys.Where(id => world.Stock(id) > 0).Select(id => $"{NameOf(id)}   {world.Stock(id)}"))
-            .Concat(world.Rooms.Select(r => $"#{r.Id}   {r.Label}"))
-            .Concat(world.Locked.Select(c => "Reserved " + XY(c))).ToArray();
-        TextAt(950, 309, $"Food {world.Food}   ·   {world.Eaten / mins:0.0}/min   ·   Beds {count}/{world.Beds.Count}", 15);
-        TextAt(950, 333, $"Stations {world.Stations.Count}   ·   {world.Produced / mins:0.0} units/min   ·   Busy {world.BusySeconds / Math.Max(1, world.PopulationSeconds):P0}", 14);
-        TextAt(950, 357, $"Crowns {world.AvailableFunds}   ·   Orders {world.Orders.Values.Count(o => world.Demand(o) > 0)}   ·   Plans {world.Plans.Count}", 14);
-        if (count > 0)
-        {
-            person %= count;
-            var w = world.Residents[person];
-            Button(950, 375, 311, $"Settler {person + 1}/{count}   ·   Next  >", () => person = (person + 1) % count);
-            var active = world.Uses.TryGetValue(w, out var use) ? use.Action.Name : w.Personal != null ? w.Activity : w.Step.ToString();
-            TextAt(950, 436, $"{active}   ·   Hunger {w.Hunger:0}   ·   Fatigue {w.Fatigue:0}", 14, Gold);
-            TextAt(950, 459, w.Reason + "   " + (w.Bed == null ? "Homeless" : ""), 14);
-            TextAt(950, 482, w.Failure.Length > 0 ? w.Failure :
-                w.Job is Job j ? $"{j.Count} {j.Item}   {XY(j.From)} → {XY(j.To)}" : Stacks(w.Bag), 14, Muted);
-            for (int i = 0; i < 4; i++)
-            {
-                int n = i;
-                Button(950 + i % 2 * 157, 496 + i / 2 * 40, 153, $"{(Role)i}   {w.Priorities[i]}", () => w.Priorities[n] = (w.Priorities[n] + 1) % 4, w.Priorities[i] > 0, 34);
-            }
-        }
-        else TextAt(950, 431, $"Bed + {world.Data.FoodPerResident} food   •   {Controls.Hint(Controls.Visitors)} invite visitors.", 15);
-        int pages = Math.Max(1, (lines.Length + 5) / 6);
-        page %= pages;
-        Button(950, 584, 311, $"Orders / stock / rooms / locks   {page + 1}/{pages} >", () => page = (page + 1) % pages);
-        int y = 646;
-        foreach (var line in lines.Skip(page * 6).Take(6))
-        {
-            TextAt(950, y, line, 12); y += 24;
-        }
-    }
 }

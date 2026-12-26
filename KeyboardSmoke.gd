@@ -92,7 +92,7 @@ func npc_test():
         return fail("Nearby visitor focus")
     key(KEY_E)
     await process_frame
-    if game.ActivePanel() != "Visitors":
+    if game.ActivePanel() != "Profile" or game.ActiveRoster() != "Visitors":
         return fail("Nearby visitor interaction did not open roster")
     print("PASS E keyboard visitor interaction")
     quit()

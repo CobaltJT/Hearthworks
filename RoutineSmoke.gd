@@ -40,11 +40,11 @@ func run():
     key(KEY_H)
     await process_frame
     await process_frame
-    if game.ActivePanel() != "Goals":
-        return fail("routine visible in Goals panel")
+    if game.ActivePanel() != "Profile" or game.ActiveRoster() != "Residents":
+        return fail("routine visible in resident profile")
     if not await advance(660, "lab:2460:0:1") or game.LabLastBreak(0) != 0:
         return fail("break completes through normal simulation")
-    print("PASS resident midday rest and Goals panel through Godot")
+    print("PASS resident midday rest and resident profile through Godot")
     quit()
 
 func fail(reason):

@@ -37,7 +37,7 @@ func run():
     key(KEY_H)
     await process_frame
     await process_frame
-    await click(980, 115)
+    await click(1080, 194)
     if game.ActivePanel() != "Homes":
         return fail("Homes screen")
     await click(1010, 670)
@@ -46,7 +46,7 @@ func run():
     await click(1020, 730)
     if game.ManualBedroomCount() != 0:
         return fail("Unassign button")
-    print("PASS bedroom assignment and unassignment through Homes UI")
+    print("PASS bedroom assignment and unassignment through People / Home UI")
     quit()
 
 func fail(reason):

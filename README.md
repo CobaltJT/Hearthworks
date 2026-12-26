@@ -26,11 +26,11 @@ Launch with `"$GODOT" --path . -- --dev` for scenarios, instant templates, comma
 **Press V** to see visitors in purple, locate one and greet or invite them in person. Clicking a nearby guest opens their profile. There is no scripted first visitor. Without a reachable public inn, visits are very rare. An Inn is a separate enclosed room with a counter, a chair directly beside the counter, a barrel and a shared chest stocked with food. Keep the entrance open and a route to the seat from the map edge. A Dining room alone does not count. Food reserves and housing matter more than commerce, workshops, population or gardens. The visitor panel shows the estimated interval in game days, not a countdown. Guests walk through the settlement on their own and leave by the map edge. When a stocked accessible inn has a free seat, they sit at the counter, consume one food item over 15 simulation seconds and stay another 15 seconds. Guests have no jobs or general access to the town pantry. The Council recruitment switch controls invitations. Population grows only by invitation.
 
 1. Enclose a bed with an open route through a door. Store two shared food units per person including the candidate. Start with the **Free Marches**, who have no further cultural minimum. A declined invitation shows the reason. Retry after five seconds. Decisions are deterministic for the same conditions.
-2. **Verdant Covenant** guests need two different wooden furnishings, garden quality 25 and nature 25 near their bed. Try a bed and chair. Choose V → Gardens → Draw garden and click opposite corners outdoors. Include two plants and two open tiles. Add a planter, hedge or carved seat. Keep the garden reachable within six tiles of the bed. Press R to see outlines.
-3. **Iron Compact** station professionals need a matching level 2 job. Enclose a woodshop with a tool rack and saw jig, then publish a Woodworker opening under H → Jobs. Leave a reachable tile. Jobs do not pay wages. Different equipment serves masonry and cooking. Other occupations can join without a workshop. V → Tools lists compatible gear and openings.
-4. **Ashen Dominion** guests require a bedroom of at least nine tiles with 55 furnishing value. Try an ornate case, rug and bed. An ornate case requires a level 2 woodshop with a saw jig. A rug needs a level 1 workbench. Use V → Objects for properties and Interiors for actual totals. Each type contributes once to assessed value, comfort, decoration and specialization. Material counts and total investment include duplicates.
-5. V → Factions shows the expected share of incoming guests and the separate town interval. Standing lists recruitment (+4), a departing guest greeted or rested (+1), and dissatisfied departure (−6). Values are limited to ±50. Reputation modifies selection and individual acceptance. Mandatory requirements still apply.
-6. V → Residents shows current comfort, cultural fit and departure warnings. Improve conditions within 180 seconds of sustained dissatisfaction. Use H → Homes to permanently assign a bedroom to a resident, locate it or return the resident to automatic housing. An assigned room is reserved for that resident, including after saving or a temporary renovation. A departing member releases the bedroom and work assignment. Goods, cargo and equipment go to V → Returns for recovery. Approved projects remain public.
+2. **Verdant Covenant** guests need two different wooden furnishings, garden quality 25 and nature 25 near their bed. Try a bed and chair. Choose L → Gardens → Draw garden and click opposite corners outdoors. Include two plants and two open tiles. Add a planter, hedge or carved seat. Keep the garden reachable within six tiles of the bed. Press R to see outlines.
+3. **Iron Compact** station professionals need a matching level 2 job. Enclose a woodshop with a tool rack and saw jig, then publish a Woodworker opening under Work → Sites → Job posts. Leave a reachable tile. Jobs do not pay wages. Different equipment serves masonry and cooking. Other occupations can join without a workshop. Work → Sites → Details lists compatible tools and openings.
+4. **Ashen Dominion** guests require a bedroom of at least nine tiles with 55 furnishing value. Try an ornate case, rug and bed. An ornate case requires a level 2 woodshop with a saw jig. A rug needs a level 1 workbench. Select furniture in Plan for its properties; Settlement → Rooms shows actual totals. Each type contributes once to assessed value, comfort, decoration and specialization. Material counts and total investment include duplicates.
+5. Management → Factions shows the expected share of incoming guests and the separate town interval. Standing history lists recruitment (+4), a departing guest greeted or rested (+1), and dissatisfied departure (−6). Values are limited to ±50. Reputation modifies selection and individual acceptance. Mandatory requirements still apply.
+6. H → Profile shows current comfort, cultural fit and departure warnings. Improve conditions within 180 seconds of sustained dissatisfaction. Use H → Home to permanently assign a bedroom to a resident, locate it or return the resident to automatic housing. An assigned room is reserved for that resident, including after saving or a temporary renovation. A departing member releases the bedroom and work assignment. Goods, cargo and equipment go to Settlement → Goods → Returns for recovery. Approved projects remain public.
 
 ### Design and limits
 
@@ -40,48 +40,48 @@ Guests have independent walking itineraries and may eat at an inn. They normally
 
 ## Stage 4 · Autonomous society
 
-Press **H** for Society. **M** returns to the settlement pages. You can also switch between them with the top button. Walk to a workplace or conversation partner to act. Use the arrows in a page to select an entry.
+Press **M** or **T** for the unified management sidebar, **H** for residents, **V** for visitors and **L** for land. Use the five header buttons or Tab to switch between Settlement, People, Work, Land and Factions. The world stays visible; Craft and Plan are independent. Walk to a workplace or conversation partner to act. People keeps the selected character across Profile, Skills, Gear, Relations and Home; select the Player, Residents or Visitors roster using the buttons.
 
 ### Unpaid settlement work and inn revenue
 
-1. Place an accessible workbench and shared chest. Under Society → Jobs, publish an unpaid role with available seats. Configure production orders at the station.
-2. Goals and History show occupation, activity, decisions and failures. Residents can collect suitable equipment from shared storage.
+1. Place an accessible workbench and shared chest. Under Work → Sites → Job posts, publish an unpaid role with available seats. Configure production orders at the station.
+2. People → Profile shows occupation, activity, decisions and failures; select History for recent events. Residents can collect suitable equipment from shared storage.
 3. All placed objects belong to the settlement. Social interactions and personal gifts still work.
-4. Visitor meals provide crowns: berries 2, greens 3, bread 4, meal 5. Payment is credited only when the 15-second meal completes. The treasury begins at zero, is shown in Town and Society → Treasury, and currently has no effect on work, projects, recruitment or supplies. Trading is deferred.
+4. Visitor meals provide crowns: berries 2, greens 3, bread 4, meal 5. Payment is credited only when the 15-second meal completes. The treasury begins at zero, is shown in Settlement → Overview, and currently has no effect on work, projects, recruitment or supplies. Trading is deferred.
 5. Residents can propose furnishings and workplace storage; approve projects to create normal construction plans. Neither the builder nor the project requires funds.
 
 Old saves keep the settlement treasury and physical goods, but private ownership, access grants, markets and paid posts are retired.
 
 ### Daily life and leisure
 
-Residents in Mixed or Autonomous mode try to sleep in their assigned bed at night (about 45 simulation seconds per five-minute day). They take flexible midday and early-evening breaks, normally after finishing the current job and delivering its cargo. Ambition staggers the start and duration (11–15 seconds). Hunger and exhaustion can interrupt a break. Sociable residents seek conversation, quieter residents prefer a chair, and anyone can take a walk; gardens are especially appealing destinations. Conversation takes time and improves both participants' bonds only on completion. Chairs are reserved during use. The map shows Talk, Rest, Walk and Zzz badges; H → Goals displays the resident's routine. Managed mode keeps the previous needs-driven work behavior. Completed breaks and nightly sleep are saved; interrupted activities are reconsidered on loading.
+Residents in Mixed or Autonomous mode try to sleep in their assigned bed at night (about 45 simulation seconds per five-minute day). They take flexible midday and early-evening breaks, normally after finishing the current job and delivering its cargo. Ambition staggers the start and duration (11–15 seconds). Hunger and exhaustion can interrupt a break. Sociable residents seek conversation, quieter residents prefer a chair, and anyone can take a walk; gardens are especially appealing destinations. Conversation takes time and improves both participants' bonds only on completion. Chairs are reserved during use. The map shows Talk, Rest, Walk and Zzz badges; H → Profile displays the resident's routine. Managed mode keeps the previous needs-driven work behavior. Completed breaks and nightly sleep are saved; interrupted activities are reconsidered on loading.
 
 
 ## Stage 3 quick start
 
 The default game starts on seed 231. Use N to adjust the seed and confirm a replacement world, or launch with `"$GODOT" -- --seed=92`. Pass `-- --fixture` for the original testing meadow. Starting a new world discards unsaved play. F5 writes one slot and F9 restores it, including after a restart.
 
-- **M** opens settlement management. Choose a section, use the arrows to browse, and click a location to pin it. Follow the gold marker with WASD. Visit a nearby station or chest to edit its settings. Esc clears the marker. T retains the compact overview and R toggles diagnostics.
-- **L** opens Land. Select the draw tool, then click two opposite corners on the map. A single tile uses two clicks on the same spot. Groves can filter by resource, pause harvesting and preserve a number of standing sites. Individual G marks take precedence. R shows boundaries. A distance budget under World limits the approximate length of new work trips.
+- **M / T** opens Settlement → Overview. Choose a main area and detail page, use arrows to browse, and click a location to pin it. Follow the gold marker with WASD. Visit a nearby station or chest to edit its settings. Esc clears the marker. R toggles map diagnostics.
+- **L** opens Land. Select the draw tool, then click two opposite corners on the map. A single tile uses two clicks on the same spot. Groves can filter by resource, pause harvesting and preserve a number of standing sites. Individual G marks take precedence. R shows boundaries. A distance budget under Settlement → Rules limits the approximate length of new work trips.
 - **Time** advances through simulation ticks. One day lasts 300 game seconds (five minutes at 1×). Space pauses the clock and F accelerates it. Water blocks travel and construction. Forests concentrate wood, grey ground contains stone and brown soil supports agriculture. Trees and bushes regrow at their original sites after a delay when clear. Rocks are finite.
-- **Explore** east of camp for a cache. Click it nearby to claim its contents for shared use. Craft an axe for large oaks or a pick for rich deposits using ordinary wood and stone. Choose M → Gear to equip from your pack or take an item back. To outfit a resident, approach while they are idle. Hammers speed construction and crafting building parts, shirts improve work and packs add 60 units of capacity.
+- **Explore** east of camp for a cache. Click it nearby to claim its contents for shared use. Craft an axe for large oaks or a pick for rich deposits using ordinary wood and stone. Choose H → Player → Gear to equip from your pack or take an item back. To outfit a resident, approach while they are idle. Hammers speed construction and crafting building parts, shirts improve work and packs add 60 units of capacity.
 
 ### Renewable supplies
 
 1. Collect berries north of spawn. Use the later crafting pages to turn berries into grain, pip or flax seed. Keep some berries for recruitment.
 2. On Land choose wheat, greens or fiber. Set automatic planting, harvesting and repetition before drawing a rectangle on fertile soil northwest of spawn. Each suitable tile becomes an independent plot. Change settings per plot under Fields.
-3. For manual cultivation, disable automation and click a nearby field to till, then click to sow from the pack. Harvest at stage four. For automatic operation store seeds in a shared chest and enable Farm and Haul for residents under People. A hauler must deliver a seed before sowing. Leave space for both crops and seeds.
+3. For manual cultivation, disable automation and click a nearby field to till, then click to sow from the pack. Harvest at stage four. For automatic operation store seeds in a shared chest and enable Farm and Haul for residents under People → Skills. A hauler must deliver a seed before sowing. Leave space for both crops and seeds.
 4. Greens are edible directly and return one seed each harvest. Wheat and fiber return two seeds. At the default target, workers leave mature crops in place when at least 20 units are already shared. The Fields panel can change this threshold. Zero disables the threshold.
 5. On a stove, request bread and enable Dependencies. The same stove can turn wheat into flour first. A woodshop turns fiber into thread, cloth and shirts. Soap uses berries and wood chips from the woodshop. Mark raw resources separately. Only the primary recipe output generates upstream orders.
 
 ### People and property
 
-- Under People, compare attributes, experience, comfort and score. Strength affects hauling and gathering speed, dexterity improves skilled work and endurance reduces fatigue. Training gradually improves speed. Personal likes add a small score bonus. The player's 0–3 priorities weigh more. Zero disables that job except recovery of goods already carried.
-- Under Rooms, compare space, flooring, furniture and crowding. A lamp and chair create a common room. Idle residents visit common or dining rooms for rest. Housing, good meals, recreation and household supplies improve comfort. Its effect on speed is bounded to ±10 percentage points.
-- Under Works, locate shared containers and stations. Job posts indicate workplace preference. Haulers still service buffers.
-- Under Goods, toggle personal use or set a 0–20 minimum shared stock for each good. This floor applies to resident consumption. The founder and production recipes can still withdraw shared stock. Residents occasionally consume a shirt or soap for personal needs. Equipped shirts remain in their gear slot.
+- Under People → Profile and Skills, compare attributes, experience and comfort. Strength affects hauling and gathering speed, dexterity improves skilled work and endurance reduces fatigue. Training gradually improves speed. Personal likes add a small score bonus. The player's 0–3 priorities weigh more. Zero disables that job except recovery of goods already carried.
+- Under Settlement → Rooms, compare space, flooring, furniture and crowding. A lamp and chair create a common room. Idle residents visit common or dining rooms for rest. Housing, good meals, recreation and household supplies improve comfort. Its effect on speed is bounded to ±10 percentage points.
+- Under Work → Sites, locate shared containers and stations. Job posts indicate workplace preference. Haulers still service buffers.
+- Under Settlement → Goods, toggle personal use or set a 0–20 minimum shared stock for each good. This floor applies to resident consumption. The founder and production recipes can still withdraw shared stock. Residents occasionally consume a shirt or soap for personal needs. Equipped shirts remain in their gear slot.
 - **Per capita** on a station turns the existing order into a population-sensitive stock target. It adds two units per resident for food or one for other products, plus the protected reserve, to the selected base quantity. Apply the order. The planner accounts for output already in transit.
-- Alerts group repeated shortages and blocked jobs. Timing reports cumulative simulation measurements. See [BENCHMARK.md](BENCHMARK.md) for reproduction and results.
+- Settlement → Overview groups repeated shortages and blocked jobs in clickable alerts, alongside the treasury and recent income. Developer mode (F1 → Inspect → Timing/AI) contains technical metrics and raw decision scores. See [BENCHMARK.md](BENCHMARK.md) for reproduction and results.
 
 ## Controls
 
@@ -99,7 +99,11 @@ These are the default bindings. They are defined centrally in Godot's **Project 
 | Q | Rotate the selected rectangular building plan 90° in planning mode |
 | Right click while planning | Cancel a blueprint or recover a completed structure (within reach) |
 | G | Mark or unmark a nearby harvest target for workers |
-| T | Inspect settlement statistics, residents, jobs, orders, stock, rooms and locks |
+| M / T | Open Settlement overview, rooms, goods and rules |
+| H / V | Open People management on the Residents / Visitors roster |
+| L | Open Land designation and management |
+| Tab | Open management or cycle through its five main areas |
+| N | Open the game/world menu |
 | R | Toggle room tint, IDs, activity labels, destination lines and orange reservation markers |
 | Space / F | Pause or resume / toggle 1× and 4× simulation speed |
 | F5 / F9 | Save / load the single local slot in user://settlement.json |

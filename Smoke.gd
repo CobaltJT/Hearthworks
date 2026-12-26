@@ -146,47 +146,50 @@ func run():
             return fail("Mark grove")
         key(KEY_F9)
         key(KEY_M)
-        for i in range(12):
-            await process_frame
-            await process_frame
-            click(975+105*(i%3), 70+45*floori(i/3.0))
+        if game.ActiveManagementGroup() != "Settlement":
+            return fail("M opens settlement overview")
         await process_frame
         await process_frame
-        print("PASS farm, grove, regional save and management tabs")
-        key(KEY_H)
-        for i in range(10):
-            await process_frame
-            await process_frame
-            click(975+105*(i%3), 70+45*floori(i/3.0))
-            await process_frame
-            await process_frame
-            if i == 2:
-                click(990, 525)
-            if i == 6:
-                click(995, 285)
+        click(1190, 68) # Work
+        await process_frame
+        await process_frame
+        if game.ActivePanel() != "Works":
+            return fail("Work sites navigation")
+        click(1170, 378) # Job posts
+        await process_frame
+        await process_frame
+        click(990, 520) # Publish
+        key(KEY_M)
+        await process_frame
+        await process_frame
+        click(980, 194) # Settlement rules
+        await process_frame
+        await process_frame
+        click(995, 285) # Mixed -> Autonomous
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
         if snapshot.Version != 6 or snapshot.Society.Posts.size() != 1 or snapshot.Society.Policy.Mode != 2 or snapshot.Society.Posts[0].Wage != 0:
             return fail("Job offer and council mode")
         key(KEY_F9)
-        print("PASS society pages, employment offer and council policy")
+        print("PASS work sites, employment offer and settlement rules")
         key(KEY_V)
-        for i in range(9):
-            await process_frame
-            await process_frame
-            click(975+105*(i%3), 70+45*floori(i/3.0))
-            if i == 3:
-                await process_frame
-                await process_frame
-                click(990,370)
-                click(320,445)
-                click(460,530)
+        if game.ActiveRoster() != "Visitors" or game.ActiveManagementGroup() != "People":
+            return fail("Visitors in People")
+        key(KEY_L)
+        await process_frame
+        await process_frame
+        click(980, 194) # Gardens under Land
+        await process_frame
+        await process_frame
+        click(990,370)
+        click(320,445)
+        click(460,530)
         key(KEY_F5)
         snapshot = JSON.parse_string(FileAccess.get_file_as_string("user://settlement.json"))
         if snapshot.Culture.Gardens.size() != 1:
             return fail("Garden drawing")
         key(KEY_F9)
-        print("PASS identity pages and garden persistence")
+        print("PASS unified visitor roster and garden persistence")
     quit()
 
 func wait_for_bench(count):

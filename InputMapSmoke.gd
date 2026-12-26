@@ -50,7 +50,7 @@ func run():
     await process_frame
     for action in ["move_up", "move_left", "move_down", "move_right", "run", "bulk_modifier",
         "interact", "inspect_actions", "mark_harvest", "open_craft", "open_plan", "rotate_plan",
-        "open_town", "toggle_rooms", "open_people", "open_society", "open_land", "open_world", "open_visitors",
+        "open_town", "toggle_rooms", "open_people", "open_society", "open_land", "cycle_management", "open_world", "open_visitors",
         "cancel", "toggle_pause", "cycle_speed", "save_game", "load_game", "pointer_primary", "pointer_secondary",
         "dev_panel", "dev_console", "dev_backspace"]:
         if not InputMap.has_action(action) or InputMap.action_get_events(action).is_empty():
@@ -135,6 +135,16 @@ func run():
     key(KEY_Z)
     if game.ActivePanel() != "Build":
         return fail("Remapped plan action did not open planning")
+    bind_key("cycle_management", KEY_U)
+    key(KEY_U)
+    if game.ActiveManagementGroup() != "Settlement":
+        return fail("Remapped management shortcut did not open settlement")
+    key(KEY_TAB)
+    if game.ActiveManagementGroup() != "Settlement":
+        return fail("Old Tab binding remained active")
+    key(KEY_U)
+    if game.ActiveManagementGroup() != "People":
+        return fail("Remapped management cycle did not switch section")
     print("PASS runtime InputMap remapping, live HUD, echo, cancel, movement/run, pointer, bulk modifier and plan")
     quit()
 

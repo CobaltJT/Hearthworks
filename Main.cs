@@ -31,7 +31,7 @@ public partial class Main : Node2D
     void ResetView()
     {
         pin = corner = null; follow = null; paint = ""; confirmNew = false; paused = false;
-        tab = "Craft"; planRotation = 0; batches = 0; queued = null; buttons.Clear(); index = person = 0;
+        tab = "Craft"; planRotation = 0; batches = 0; queued = null; buttons.Clear(); index = 0; Array.Clear(selectedActors); roster = Roster.Residents; workSite = null; homeIndex = 0; profileHistory = false; alertPage = 0;
         facing = System.Numerics.Vector2.Zero;
     }
     const float Tile = 44;
@@ -52,7 +52,7 @@ public partial class Main : Node2D
     string tab = "Craft", selected = "bench", message = "";
     Cell context;
     bool debug, maintain = true;
-    int amount = 20, productIndex, page;
+    int amount = 20, productIndex;
     float notice;
     Recipe? queued;
     int batches;
@@ -63,7 +63,7 @@ public partial class Main : Node2D
         && world.Access(LocalActor, p.Key) && !world.Locked.Contains(p.Key)).Select(p => (Cell?)p.Key).FirstOrDefault();
 
     bool automatic, paused;
-    int speed = 1, craftPage, buildPage, packPage, storePage, person;
+    int speed = 1, craftPage, buildPage, packPage, storePage;
     void SaveGame(bool load)
     {
         try
@@ -203,13 +203,7 @@ public partial class Main : Node2D
     public string ActiveInteraction() => KeyboardFocus() is InteractionFocus focus ? InteractionHint(focus) : "";
     public string ActivePanel() => tab == "Manage" ? section : tab;
 
-    void InteractPerson(Worker actor)
-    {
-        int guest = world.Visitors.IndexOf(actor);
-        if (guest >= 0) { Manage("Visitors"); index = guest; return; }
-        int resident = world.Residents.IndexOf(actor);
-        if (resident >= 0) { Manage("People"); index = resident + 1; }
-    }
+    void InteractPerson(Worker actor) => OpenPerson(actor);
 
     void Interact(Cell c, bool includePeople = true)
     {
@@ -286,7 +280,7 @@ public partial class Main : Node2D
             return;
         }
         if (!primary) return;
-        if (tab == "Manage" && section == "Projects" && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
+        if (tab == "Manage" && section == "Plans" && showProposals && choosingSite) { commission = cell; choosingSite = false; Locate(cell); return; }
         if (tab == "Manage" && section is "Land" or "Gardens" && paint != "") { Paint(cell); return; }
         if (tab != "Build") Interact(cell);
         else if (!world.Plan(LocalActor, cell, selected, planRotation)) Say("Choose an unoccupied build site");
@@ -294,9 +288,10 @@ public partial class Main : Node2D
 
     bool GameplayInput(InputEvent e)
     {
-        if (Controls.Pressed(e, Controls.Visitors)) { world.EvaluateTown(); Manage("Visitors"); }
-        else if (Controls.Pressed(e, Controls.Society)) Manage("Goals");
-        else if (Controls.Pressed(e, Controls.People)) Manage("People");
+        if (Controls.Pressed(e, Controls.Visitors)) OpenRoster(Roster.Visitors);
+        else if (Controls.Pressed(e, Controls.Society)) OpenRoster(Roster.Residents);
+        else if (Controls.Pressed(e, Controls.People)) Manage("Overview");
+        else if (Controls.Pressed(e, Controls.ManagementNext)) CycleManagement();
         else if (Controls.Pressed(e, Controls.Land)) Manage("Land");
         else if (Controls.Pressed(e, Controls.World)) Manage("World");
         else if (Controls.Pressed(e, Controls.Inspect))
@@ -316,7 +311,7 @@ public partial class Main : Node2D
             world.Cancel(LocalActor); batches = 0; tab = "Craft";
         }
         else if (Controls.Pressed(e, Controls.Craft)) tab = "Craft";
-        else if (Controls.Pressed(e, Controls.Town)) tab = "Town";
+        else if (Controls.Pressed(e, Controls.Town)) Manage("Overview");
         else if (Controls.Pressed(e, Controls.Rooms)) debug = !debug;
         else if (Controls.Pressed(e, Controls.Rotate)) { if (tab == "Build") RotatePlan(); }
         else if (Controls.Pressed(e, Controls.Interact))
@@ -351,12 +346,19 @@ public partial class Main : Node2D
         DrawRect(new(x, y, width, height), Ink(color));
     void TextAt(float x, float y, string text, int size = 16, string color = "fff3d3") =>
         DrawString(ThemeDB.FallbackFont, new(x, y), text, HorizontalAlignment.Left, -1, size, Ink(color));
+    string FitLabel(string label, float width, int size)
+    {
+        if (ThemeDB.FallbackFont.GetStringSize(label, fontSize: size).X <= width) return label;
+        int n = label.Length;
+        while (n > 0 && ThemeDB.FallbackFont.GetStringSize(label[..n] + "…", fontSize: size).X > width) n--;
+        return label[..n] + "…";
+    }
     void Button(float x, float y, float width, string label, Action action, bool active = false, int height = 37)
     {
         var rect = new Rect2(x, y, width, height);
         buttons.Add((rect, action));
         DrawRect(rect, Ink(active ? "e9b564" : rect.HasPoint(Mouse) ? "436262" : "293f43"));
-        TextAt(x + 10, y + height / 2 + 6, label, 15, active ? "182729" : "fff3d3");
+        TextAt(x + 10, y + height / 2 + 6, FitLabel(label, width - 18, 15), 15, active ? "182729" : "fff3d3");
     }
 
     public override void _Draw()

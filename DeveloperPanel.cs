@@ -20,7 +20,7 @@ public partial class Main
     readonly int[] populations = { 25, 50, 100, 250 };
     readonly int[] rates = { 1, 2, 5, 10, 20, 0 };
     readonly string[] pages = { "Scenarios", "Time", "Build", "Actors", "Stock", "Inspect" };
-    int rateIndex;
+    int rateIndex, inspectMode, inspectResident;
     string input = "", feedback = "Developer panel / command console", filter = "";
     Cell focus = new(22, 17);
     long remaining;
@@ -184,7 +184,7 @@ public partial class Main
                 }
                 Pair(350, "Stop arrivals", () => DevCommand("arrivals off"), "Allow arrivals", () => DevCommand("arrivals on"));
                 Row(402, "Evaluate settlement", () => DevCommand("evaluate"));
-                Row(454, $"Inspect visitors   /   {Controls.Hint(Controls.Visitors)}", () => { panel = false; Manage("Visitors"); });
+                Row(454, $"Inspect visitors   /   {Controls.Hint(Controls.Visitors)}", () => { panel = false; OpenRoster(Roster.Visitors); });
                 Note(532, $"{Controls.Hint(Controls.DevConsole)} → set r0 hunger 95"); break;
             case 4:
                 Row(165, "Give player 10 wood", () => DevCommand("items player wood 10"));
@@ -195,14 +195,41 @@ public partial class Main
                 Row(420, "Cancel station order", () => DevCommand("cancel " + site));
                 Row(471, "Add wood to selected chest", () => DevCommand($"items chest:{focus.X}:{focus.Y} wood 10")); break;
             case 5:
-                Note(171, $"Active {world.Residents.Count(w => w.Job != null)}    Locks {world.Locked.Count}    Made {world.Produced}");
-                Note(200, $"Navigation {world.Metrics.Navigate.Calls}   Tick {world.Metrics.Tick.Milliseconds / Math.Max(1, world.Metrics.Tick.Calls):0.000} ms");
-                Pair(220, "Goals / tasks", () => { panel = false; Manage("Goals"); }, "Factions", () => { panel = false; Manage("Factions"); });
-                int line = 292;
-                foreach (var entry in run.Trace.Events.Reverse().Where(e => $"{e.Category} {e.Character} {e.Faction} {e.Detail}".Contains(filter, StringComparison.OrdinalIgnoreCase)).Take(5))
+                Button(950, 155, 100, "Trace", () => inspectMode = 0, inspectMode == 0, 32);
+                Button(1055, 155, 100, "Timing", () => inspectMode = 1, inspectMode == 1, 32);
+                Button(1160, 155, 100, "AI", () => inspectMode = 2, inspectMode == 2, 32);
+                if (inspectMode == 1)
                 {
-                    TextAt(950, line, $"{entry.Time:0}s {entry.Character}   {entry.Category}", 13, Gold);
-                    Note(line + 21, entry.Detail[..Math.Min(38, entry.Detail.Length)]); line += 50;
+                    var metrics = world.Metrics; int row = 211;
+                    foreach (var (label, meter) in new[] { ("Tick", metrics.Tick), ("Assign", metrics.Assign), ("Route", metrics.Navigate), ("Rooms", metrics.Detect), ("Planner", metrics.Plan), ("Goals", metrics.Goals), ("Planning", metrics.Plans), ("Social", metrics.Social), ("Projects", metrics.Projects) })
+                    {
+                        Note(row, $"{label} · {meter.Calls} · {meter.Milliseconds / Math.Max(1, meter.Calls):0.000} ms avg"); row += 27;
+                    }
+                    Note(480, $"{Engine.GetFramesPerSecond()} FPS · {world.Depleted.Count} depleted sites · {world.Elapsed:0}s");
+                }
+                else if (inspectMode == 2)
+                {
+                    if (world.Residents.Count == 0) { Note(220, "No residents"); break; }
+                    inspectResident %= world.Residents.Count;
+                    var w = world.Residents[inspectResident];
+                    Pair(200, "<", () => inspectResident = (inspectResident + world.Residents.Count - 1) % world.Residents.Count,
+                        "Next >", () => inspectResident = (inspectResident + 1) % world.Residents.Count);
+                    Note(262, w.Stats.Name + " · " + w.Mind.Goal);
+                    Note(289, $"Job score {w.Score:0.0} · {w.Mind.Why}");
+                    int row = 318;
+                    foreach (var (goal, value) in w.Mind.Scores.Take(6)) { Note(row, $"{goal} · {value:0.0}"); row += 27; }
+                    Note(500, $"Locks {world.Locked.Count}");
+                }
+                else
+                {
+                    Note(211, $"Active {world.Residents.Count(w => w.Job != null)} · Locks {world.Locked.Count} · Made {world.Produced}");
+                    Pair(225, "People", () => { panel = false; OpenRoster(Roster.Residents); }, "Factions", () => { panel = false; Manage("Factions"); });
+                    int line = 292;
+                    foreach (var entry in run.Trace.Events.Reverse().Where(e => $"{e.Category} {e.Character} {e.Faction} {e.Detail}".Contains(filter, StringComparison.OrdinalIgnoreCase)).Take(5))
+                    {
+                        TextAt(950, line, $"{entry.Time:0}s {entry.Character}   {entry.Category}", 13, Gold);
+                        Note(line + 21, entry.Detail); line += 50;
+                    }
                 }
                 break;
         }

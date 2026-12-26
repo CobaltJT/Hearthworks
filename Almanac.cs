@@ -7,19 +7,34 @@ using V = Godot.Vector2;
 
 public partial class Main
 {
-    string section = "People", paint = "", crop = "wheat", resource = "all";
+    string section = "Overview", paint = "", crop = "wheat", resource = "all";
     int index, seed = 231, keep;
     bool demand, confirmNew;
     Cell? pin, corner;
     Worker? follow;
     bool plant = true, reap = true, repeat = true;
-    string[] Sections = { "People", "Land", "Fields", "Groves", "Works", "Goods", "Rooms", "Plans", "Gear", "Alerts", "World", "Timing" };
+    readonly string[] managementGroups = { "Settlement", "People", "Work", "Land", "Factions" };
+    readonly string[][] managementPages = {
+        new[] { "Overview", "Rooms", "Goods", "Council" },
+        new[] { "Profile", "Skills", "Gear", "Relations", "Homes" },
+        new[] { "Works", "Plans" },
+        new[] { "Land", "Fields", "Groves", "Gardens" },
+        new[] { "Factions" }
+    };
+    int Group => Array.FindIndex(managementPages, pages => pages.Contains(section));
+    public string ActiveManagementGroup() => tab == "Manage" && Group >= 0 ? managementGroups[Group] : "";
+    void OpenGroup(int group) => Manage(managementPages[group][0]);
+    void CycleManagement() => OpenGroup(tab == "Manage" && Group >= 0 ? (Group + 1) % managementGroups.Length : 0);
     string[] Goods = { "bread", "meal", "greens", "berry", "shirt", "soap" };
 
     void Manage(string name)
     {
         choosingSite = false;
         tab = "Manage"; section = name; index = 0; paint = ""; corner = null; confirmNew = false;
+        if (name == "Goods") { showReturns = false; goodsPage = 0; }
+        if (name == "Works") { workPosts = false; workSite = null; }
+        if (name == "Plans") showProposals = false;
+        if (name == "Factions") { factionHistory = false; factionHistoryPage = 0; }
     }
     void Locate(Cell c)
     {
@@ -68,21 +83,30 @@ public partial class Main
         return true;
     }
     void Row(int y, string label, Action action, bool on = false) => Button(950, y, 311, label, action, on);
-    void Note(int y, string label) => TextAt(950, y, label, 14, Muted);
+    void Note(int y, string label) => TextAt(950, y, FitLabel(label, 311, 14), 14, Muted);
     void Almanac()
     {
-        if (IdentityTabs.Contains(section)) { IdentityPage(); return; }
-        bool society = societyPages.Contains(section);
-        var tabs = society ? societyPages : Sections;
-        Button(950, 9, 204, society ? $"{Controls.Hint(Controls.People)}   Settlement" : $"{Controls.Hint(Controls.Society)}   Society", () => Manage(society ? "People" : "Goals"), true, 32);
-        Button(1171, 9, 90, $"{Controls.Hint(Controls.Cancel)}   ×", () => tab = "Craft", false, 32);
-        for (int i = 0; i < tabs.Length; i++)
+        if (section == "World") { GameMenu(); return; }
+        if (Group < 0) { Manage("Overview"); }
+        TextAt(950, 32, "MANAGEMENT", 17, Gold);
+        Button(1171, 8, 90, $"{Controls.Hint(Controls.Cancel)}  ×", () => { tab = "Craft"; paint = ""; corner = null; choosingSite = false; }, false, 32);
+        for (int i = 0; i < managementGroups.Length; i++)
+        {
+            int g = i;
+            Button(950 + i % 3 * 105, 50 + i / 3 * 37, 100, managementGroups[i], () => OpenGroup(g), Group == i, 33);
+        }
+        TextAt(1170, 110, Controls.Hint(Controls.ManagementNext) + "  →", 13, Muted);
+        Box(950, 128, 311, 1, "507067");
+        var tabs = managementPages[Group];
+        for (int i = 0; Group != 4 && i < tabs.Length; i++)
         {
             string key = tabs[i];
-            Button(950 + i % 3 * 105, 55 + i / 3 * 45, 100, key, () => Manage(key), section == key);
+            string label = key switch { "Profile" => "Profile", "Homes" => "Home", "Works" => "Sites", "Land" => "Designate", "Council" => "Rules", "Relations" => "Relations", _ => key };
+            Button(950 + i % 3 * 105, 140 + i / 3 * 37, 100, label, () => Manage(key), section == key, 33);
         }
         Box(950, 244, 311, 1, "507067");
-        if (society) { SocietyPage(); return; }
+        if (Group == 1) { CharacterPage(); return; }
+        if (Group == 4) { FactionPage(); return; }
         switch (section)
         {
             case "Land":
@@ -131,150 +155,196 @@ public partial class Main
                 foreach (var (cell, r) in world.Depleted.Where(x => area.Contains(x.Key)).Take(6))
                 { Note(y, $"{r.Id}   {XY(cell)}   {Math.Max(0, r.Due - world.Elapsed):0}s"); y += 28; }
                 break;
-            case "Gear": case "People": CharacterPage(); break;
             case "Works": WorksPage(); break;
-            case "Goods":
-                Browse(Goods.Length, "Distribution");
-                string item = Goods[index];
-                TextAt(950, 345, $"{NameOf(item)}   /   {world.Stock(item)} shared", 18);
-                Note(385, "Population demand   " + world.Expected(item));
-                Note(415, "Consumed   " + world.Consumed.GetValueOrDefault(item));
-                Row(450, "Allow consumption   " + !world.Restricted.Contains(item), () =>
-                {
-                    if (!world.Restricted.Add(item)) world.Restricted.Remove(item);
-                }, !world.Restricted.Contains(item));
-                Row(500, "Reserve   " + world.Reserve.GetValueOrDefault(item), () => world.Reserve[item] = (world.Reserve.GetValueOrDefault(item) + 1) % 21);
-                Note(575, "Reserve protects shared personal use.");
-                Note(605, "Demand orders add reserve and needs");
-                Note(630, "to the requested quantity.");
-                break;
-            case "Rooms":
-                if (!Browse(world.Rooms.Count, "Room")) break;
-                var room = world.Rooms[index]; var rating = world.Evaluate(room);
-                Row(325, $"Locate  #{room.Id}   ·   quality {rating.Value}", () => Locate(room.Cells.First()));
-                Note(395, $"{room.Size} tiles   /   {world.Beds.Count} beds in town");
-                int ry = 435;
-                foreach (var role in room.Roles) { Note(ry, role); ry += 25; }
-                TextAt(950, 625, rating.Reasons, 12);
-                Note(670, "Lamp, cabinet and flooring add comfort.");
-                break;
-            case "Plans":
-                if (!Browse(world.Plans.Count, "Plan")) break;
-                var plan = world.Plans.ElementAt(index);
-                Row(330, NameOf(plan.Value.Item) + "   " + XY(plan.Key), () => Locate(plan.Key));
-                Note(400, plan.Value.Ready ? "Supplied · waiting for builder" : "Materials needed:");
-                int materialY = 430;
-                foreach (var (id, count) in world.BuildCost(plan.Value.Item))
-                {
-                    Note(materialY, $"{NameOf(id)}   {plan.Value.Materials[id]}/{count} delivered");
-                    materialY += 25;
-                }
-                break;
-            case "Alerts":
-                var messages = Alerts().GroupBy(x => x.Text).ToArray();
-                if (messages.Length == 0) { Note(320, "No active alerts"); break; }
-                Browse(messages.Length, "Issue");
-                var group = messages[index]; var issue = group.First();
-                Note(345, issue.Text + "  ×" + group.Count());
-                Row(380, "Inspect   " + issue.Section, () =>
-                {
-                    Manage(issue.Section); if (issue.Site is Cell c)
-                    {
-                        Locate(c);
-                        if (issue.Section == "Works") index = Array.IndexOf(world.Stations.Keys.Concat(world.Chests.Keys).ToArray(), c);
-                        if (issue.Section == "People") index = world.Residents.FindIndex(w => Cell.At(w.Position) == c) + 1;
-                        if (issue.Section == "Residents") index = Math.Max(0, world.Residents.FindIndex(w => Cell.At(w.Position) == c));
-                    }
-                });
-                break;
-            case "World":
-                Note(295, "Playing   " + (world.Seed?.ToString() ?? "Test meadow"));
-                Row(330, "Next seed   " + seed + "   (+1)", () => { seed++; confirmNew = false; });
-                Row(378, "Previous seed", () => { seed--; confirmNew = false; });
-                Row(430, confirmNew ? "Confirm replace unsaved world" : "New world", () =>
-                {
-                    if (!confirmNew) { confirmNew = true; return; }
-                    if (lab != null) { scenarioIndex = 0; StartScenario(); return; }
-                    world = World.Generate(world.Data, seed);
-                    ResetView();
-                }, confirmNew);
-                Note(505, $"{Controls.Hint(Controls.Save)} saves before starting over.");
-                Row(550, "Maximum trip   " + world.TravelLimit, () => world.TravelLimit = world.TravelLimit % 80 + 10);
-                Note(630, "Blue water blocks travel. Brown soil");
-                Note(658, "supports crops. Look east for ruins.");
-                break;
-            case "Timing":
-                int line = 302;
-                var m = world.Metrics;
-                foreach (var (label, meter) in new[] { ("Tick", m.Tick), ("Assign", m.Assign), ("Route", m.Navigate), ("Rooms", m.Detect), ("Planner", m.Plan) })
-                {
-                    Note(line, $"{label}   {meter.Calls}   ·   {meter.Milliseconds / Math.Max(1, meter.Calls):0.000} ms avg"); line += 44;
-                }
-                Note(585, $"{Engine.GetFramesPerSecond()} FPS   ·   {world.Elapsed:0}s simulated");
-                Note(620, $"{world.Depleted.Count} depleted sites");
-                break;
+            case "Overview": SettlementOverview(); break;
+            case "Goods": StockPage(); break;
+            case "Rooms": RoomsPage(); break;
+            case "Plans": ConstructionPage(); break;
+            case "Council": Council(); break;
+            case "Gardens": GardenPage(); break;
         }
     }
 
-    void CharacterPage()
+    void GameMenu()
     {
-        Browse(world.Residents.Count + 1, "Character");
-        Worker? w = index == 0 ? null : world.Residents[index - 1];
-        Actor a = w ?? LocalActor;
-        var s = a.Stats;
-        Row(315, s.Name + "   /   Locate", () => { Locate(Cell.At(a.Position)); follow = w; });
-        Note(380, $"Strength {s.Strength}   Dexterity {s.Dexterity}   Endurance {s.Endurance}");
-        if (section == "Gear")
+        TextAt(950, 35, "GAME / WORLD", 18, Gold);
+        Row(65, "Back to management", () => Manage("Overview"));
+        Row(115, Controls.Hint(Controls.Save) + "  Save game", () => { if (lab != null) DevCommand("capture"); else SaveGame(false); });
+        Row(160, Controls.Hint(Controls.Load) + "  Load game", () => { if (lab != null) DevCommand("restore"); else SaveGame(true); });
+        Note(295, "Playing   " + (world.Seed?.ToString() ?? "Test meadow"));
+        Pair(330, "Seed −", () => { seed--; confirmNew = false; }, "Seed +", () => { seed++; confirmNew = false; });
+        Note(400, "Next world seed   " + seed);
+        Row(430, confirmNew ? "Confirm replace unsaved world" : "New world", () =>
         {
-            int y = 400;
-            foreach (var (id, gear) in world.Data.Gear)
-            {
-                bool worn = s.Equipped.ContainsValue(id);
-                Row(y, $"{NameOf(id)}   {gear.Slot}  +{gear.Bonus:0.##}", () =>
-                {
-                    if (!world.Equip(LocalActor, a, id)) Say("Need gear, free space and idle wearer nearby");
-                }, worn); y += 46;
-            }
-            Note(690, "Gold means equipped. Click to toggle.");
-            Note(720, $"Bag space {a.Bag.Free}/{a.Bag.Capacity}");
+            if (!confirmNew) { confirmNew = true; return; }
+            if (lab != null) { scenarioIndex = 0; StartScenario(); return; }
+            world = World.Generate(world.Data, seed); ResetView();
+        }, confirmNew);
+        Note(505, "Save before starting over.");
+        Note(630, "Blue water blocks travel. Brown soil");
+        Note(658, "supports crops. Look east for ruins.");
+    }
+
+    int alertPage;
+    void SettlementOverview()
+    {
+        float mins = Math.Max(1, world.Elapsed) / 60;
+        TextAt(950, 280, "SETTLEMENT", 18, Gold);
+        Button(1150, 259, 111, Controls.Hint(Controls.World) + "  Game", () => Manage("World"), height: 30);
+        Note(310, $"Residents {world.Residents.Count} · Beds {world.Beds.Count} · Rooms {world.Rooms.Count}");
+        Note(338, $"Food {world.Food} · Consumed {world.Eaten / mins:0.0}/min");
+        Note(366, $"Production {world.Produced / mins:0.0}/min · Busy {world.BusySeconds / Math.Max(1, world.PopulationSeconds):P0}");
+        Note(394, $"Orders {world.Orders.Values.Count(o => world.Demand(o) > 0)} · Plans {world.Plans.Count} · Inns {world.PublicInns}");
+        TextAt(950, 432, $"Treasury   {world.AvailableFunds} crowns", 17, Gold);
+        Note(458, "Inn meals: Berry 2 · Greens 3 · Bread 4 · Meal 5");
+        int y = 486;
+        foreach (var entry in world.Money.Journal.AsEnumerable().Reverse().Take(2))
+        { Note(y, $"{entry.Time:0}s  {entry.Purpose} {entry.Item}  +{entry.Amount}"); y += 24; }
+        var messages = Alerts().GroupBy(x => x.Text).ToArray();
+        TextAt(950, 556, $"ALERTS  ·  {messages.Length}", 17, Gold);
+        if (messages.Length == 0) { Note(590, "No active alerts"); return; }
+        alertPage %= (messages.Length + 2) / 3;
+        for (int i = 0; i < 3 && alertPage * 3 + i < messages.Length; i++)
+        {
+            var group = messages[alertPage * 3 + i]; var issue = group.First();
+            Row(572 + i * 44, issue.Text + (group.Count() > 1 ? $" ×{group.Count()}" : ""), () => OpenIssue(issue));
+        }
+        if (messages.Length > 3) Row(721, $"More alerts   {alertPage + 1}/{(messages.Length + 2) / 3} >", () => alertPage = (alertPage + 1) % ((messages.Length + 2) / 3));
+    }
+
+    void OpenIssue((string Text, string Section, Cell? Site) issue)
+    {
+        Manage(issue.Section);
+        if (issue.Section == "Plans") showProposals = true;
+        if (issue.Section == "Goods") selectedGood = "meal";
+        if (issue.Site is not Cell c) return;
+        Locate(c);
+        if (issue.Section == "Works") workSite = c;
+        if (issue.Section == "Profile")
+        {
+            var worker = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c);
+            if (worker != null) OpenPerson(worker);
+        }
+    }
+
+    bool showReturns;
+    int goodsPage;
+    string selectedGood = "berry";
+    void StockPage()
+    {
+        Pair(262, "Shared stock", () => { showReturns = false; index = 0; }, "Returns", () => { showReturns = true; index = 0; }, !showReturns, showReturns);
+        if (showReturns)
+        {
+            var returned = world.LostAndFound.Items.ToArray();
+            if (returned.Length == 0) { Note(345, "No goods to recover."); return; }
+            index %= returned.Length;
+            Pair(310, "<", () => index = (index + returned.Length - 1) % returned.Length, "Next >", () => index = (index + 1) % returned.Length);
+            var stack = returned[index];
+            Note(390, $"{NameOf(stack.Key)}  ×{stack.Value}   ({index + 1}/{returned.Length})");
+            Row(420, "Claim one", () => Action(world.LostAndFound.Transfer(Bag, stack.Key, 1), "Pack full"));
             return;
         }
-        Note(411, $"Comfort {s.Comfort:0}   ·   Likes {s.Favorite?.ToString() ?? "any"}");
-        Note(438, $"Clothing {s.Clothing:0}   ·   Household {s.Household:0}");
-        foreach (Role role in Enum.GetValues<Role>())
+        var items = InventoryItems.Select(p => p.Key).Where(id => world.Stock(id) > 0 || Goods.Contains(id)).ToArray();
+        int pages = Math.Max(1, (items.Length + 4) / 5);
+        goodsPage %= pages;
+        if (!items.Contains(selectedGood)) selectedGood = items.FirstOrDefault() ?? "berry";
+        for (int i = 0; i < 5 && goodsPage * 5 + i < items.Length; i++)
         {
-            int n = (int)role;
-            string label = $"{role}   {s.Skills[n]:0.0} xp   ×{world.Speed(a, role):0.00}";
-            if (w == null) Note(480 + n * 43, label);
-            else Row(455 + n * 43, label + "   priority " + w.Priority(role), () => w.Priorities[n] = (w.Priority(role) + 1) % 4, w.Priority(role) > 0);
+            string id = items[goodsPage * 5 + i];
+            Button(950, 310 + i * 35, 311, $"{NameOf(id)}   ×{world.Stock(id)}", () => selectedGood = id, selectedGood == id, 32);
         }
-        if (w != null)
+        Row(490, $"More stock   {goodsPage + 1}/{pages} >", () => goodsPage = (goodsPage + 1) % pages);
+        string item = selectedGood;
+        TextAt(950, 557, NameOf(item) + "  ·  " + world.Stock(item) + " shared", 16, Gold);
+        if (Goods.Contains(item))
         {
-            Note(700, $"{w.Step}   score {w.Score:0.0}   ·   {w.Reason}");
-            Note(730, w.Failure);
-            if (w.Job is Job job) Note(753, $"{job.Item}   {XY(job.From)} to {XY(job.To)}");
-            if (w.Bed is Cell b) Note(778, "Assigned bed   " + XY(b));
+            Note(583, $"Demand {world.Expected(item)} · Consumed {world.Consumed.GetValueOrDefault(item)}");
+            Row(606, "Allow consumption   " + !world.Restricted.Contains(item), () =>
+            { if (!world.Restricted.Add(item)) world.Restricted.Remove(item); }, !world.Restricted.Contains(item));
+            Row(651, "Reserve   " + world.Reserve.GetValueOrDefault(item), () => world.Reserve[item] = (world.Reserve.GetValueOrDefault(item) + 1) % 21);
+            Note(725, "Reserve protects shared personal use.");
         }
     }
 
+    void RoomsPage()
+    {
+        if (!Browse(world.Rooms.Count, "Room")) return;
+        var room = world.Rooms[index]; var rating = world.Evaluate(room); var info = world.Furniture[room];
+        var center = room.Bedroom ? room.Contents.First(p => p.Value == "bed").Key : room.Cells.First();
+        Row(315, $"Locate #{room.Id}   ·   {room.Size} tiles", () => Locate(center));
+        TextAt(950, 380, room.Label, 17, Gold);
+        Note(409, $"Quality {rating.Value} · Comfort {info.Comfort} · Decor {info.Decor}");
+        Note(435, $"Furnishing value {info.Value} · Total {info.Total}");
+        Note(461, string.Join("   ", info.Materials.Select(p => p.Key + " " + p.Value)));
+        var env = world.Surroundings(center);
+        Note(487, $"Nature {env.Nature} · Garden {env.Garden}");
+        Note(513, "Tools: " + string.Join(", ", info.Equipment));
+        Note(539, rating.Reasons);
+        if (room.Bedroom)
+        {
+            var owner = world.BedroomOwner(room);
+            Note(581, owner == null ? "No permanent assignment" : "Reserved for " + owner.Stats.Name);
+            Note(607, "Beds: " + room.Contents.Count(p => p.Value == "bed"));
+            var occupants = world.Residents.Where(w => w.Bed is Cell b && room.Cells.Contains(b)).ToArray();
+            Note(633, "Occupants: " + string.Join(", ", occupants.Select(w => w.Stats.Name)));
+            if (owner != null) Row(659, "Open resident's home", () => { OpenPerson(owner); Manage("Homes"); });
+            else if (occupants.Length > 0) Row(659, "Open resident's home", () => { OpenPerson(occupants[0]); Manage("Homes"); });
+        }
+    }
+
+    bool showProposals;
+    void ConstructionPage()
+    {
+        Pair(210, "Blueprints", () => { showProposals = false; index = 0; choosingSite = false; }, "Proposals", () => { showProposals = true; index = 0; }, !showProposals, showProposals);
+        if (showProposals) { ProjectsPanel(); return; }
+        if (!Browse(world.Plans.Count, "Blueprint")) return;
+        var plan = world.Plans.ElementAt(index);
+        Row(330, NameOf(plan.Value.Item) + "   " + XY(plan.Key), () => Locate(plan.Key));
+        Note(400, plan.Value.Ready ? "Supplied · waiting for builder" : "Materials needed:");
+        int materialY = 430;
+        foreach (var (id, count) in world.BuildCost(plan.Value.Item))
+        { Note(materialY, $"{NameOf(id)}   {plan.Value.Materials[id]}/{count} delivered"); materialY += 25; }
+    }
+
+    bool workPosts;
+    Cell? workSite;
     void WorksPage()
     {
         var sites = world.Stations.Keys.Concat(world.Chests.Keys).ToArray();
-        if (!Browse(sites.Length, "Work / storage")) return;
+        if (sites.Length == 0) { Note(300, "No work or storage sites yet"); return; }
+        index = workSite is Cell remembered ? Math.Max(0, Array.IndexOf(sites, remembered)) : Math.Clamp(index, 0, sites.Length - 1);
         var c = sites[index];
-        Row(325, $"{NameOf(world.At(c)!)}   {XY(c)}   /   Visit", () => TargetSite(c));
-        Note(390, "Settlement property");
+        workSite = c;
+        Button(950, 262, 44, "<", () => { workSite = sites[(index + sites.Length - 1) % sites.Length]; workPosts = false; });
+        TextAt(1005, 287, $"Site   {index + 1}/{sites.Length}", 15, Gold);
+        Button(1217, 262, 44, ">", () => { workSite = sites[(index + 1) % sites.Length]; workPosts = false; });
+        Row(310, $"{NameOf(world.At(c)!)}   {XY(c)}   /   Visit", () => TargetSite(c));
+        if (world.Chests.TryGetValue(c, out var chest))
+        {
+            Note(390, $"Storage · {chest.Free} space free");
+            Note(420, Stacks(chest));
+            Note(460, "Visit in reach to edit storage rules.");
+            return;
+        }
+        Pair(360, "Details", () => workPosts = false, "Job posts", () => workPosts = true, !workPosts, workPosts);
+        if (workPosts) { JobsPanel(c); return; }
         if (world.Orders.TryGetValue(c, out var order))
         {
-            Note(455, Describe(order)); Note(490, order.Status); Note(525, "Outstanding   " + world.Demand(order));
+            Note(422, Describe(order)); Note(450, order.Status); Note(478, "Outstanding   " + world.Demand(order));
         }
-        else if (world.Chests.TryGetValue(c, out var chest)) Note(455, "Space free   " + chest.Free);
-        else Note(455, "No standing order");
-        Note(615, "Visit in reach to edit settings.");
+        else Note(422, "No standing order");
+        Note(506, $"Level {world.Level(c)} · ×{world.Boost(c):0.00} speed · Vacancies {world.Slots(c)}");
+        int line = 538;
+        foreach (var pair in world.Data.Items.Where(p => p.Value.Supports?.ContainsKey(world.At(c)!) == true))
+        {
+            bool installed = world.Rooms.Any(r => r.Cells.Contains(c) && r.Contents.ContainsValue(pair.Key));
+            Note(line, $"{pair.Value.Name} +{pair.Value.Supports![world.At(c)!]} · {(installed ? "installed" : "missing")}"); line += 27;
+        }
+        Note(695, "Visit in reach to edit production orders.");
     }
     IEnumerable<(string Text, string Section, Cell? Site)> Alerts()
     {
-        if (world.Petitions.Any(p => !p.Approved)) yield return ("Review proposals", "Projects", null);
+        if (world.Petitions.Any(p => !p.Approved)) yield return ("Review proposals", "Plans", null);
         if (world.Food < (world.Residents.Count + 1) * world.Data.FoodPerResident) yield return ("Stock more food", "Goods", null);
         if (world.Beds.Count <= world.Residents.Count) yield return ("Add housing", "Rooms", null);
         foreach (var (c, b) in world.Chests) if (b.Free == 0) yield return ("Full chest", "Works", c);
@@ -283,8 +353,8 @@ public partial class Main
                 yield return (o.Status, "Works", c);
         foreach (var w in world.Residents)
         {
-            if (w.Stats.UnhappySince >= 0) yield return (w.Stats.Name + " • " + w.Stats.Concern, "Residents", Cell.At(w.Position));
-            if (w.Failure.Length > 0) yield return (w.Failure, "People", Cell.At(w.Position));
+            if (w.Stats.UnhappySince >= 0) yield return (w.Stats.Name + " • " + w.Stats.Concern, "Profile", Cell.At(w.Position));
+            if (w.Failure.Length > 0) yield return (w.Failure, "Profile", Cell.At(w.Position));
         }
     }
 }

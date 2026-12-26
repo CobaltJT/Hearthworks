@@ -12,9 +12,9 @@ Without `--dev` the regular starting world, input and save slot are unchanged. D
 
 ## Quick workflows
 
-* **Housing experiment.** Start lab. Build → Next selects luxury. Toggle preview and click a green footprint. Red means the whole placement is rejected. Alternatively enter `template luxury 15 11`. Run `visitor Ashen`, `move v0 22 17`, then `invite v0`. Use V with the panel closed to inspect visitors before inviting. Run `demolish 19 12`, then `evaluate` and check V → Residents. Enter `reload` to reset. The lab has a small shared pantry at 0,0.
+* **Housing experiment.** Start lab. Build → Next selects luxury. Toggle preview and click a green footprint. Red means the whole placement is rejected. Alternatively enter `template luxury 15 11`. Run `visitor Ashen`, `move v0 22 17`, then `invite v0`. Use V with the panel closed to inspect visitors before inviting. Run `demolish 19 12`, then `evaluate` and check H → Profile. Enter `reload` to reset. The lab has a small shared pantry at 0,0.
 * **Recovery experiment.** Start mixed. Press F5, enter `shortage` and `advance 3 days`. Inspect the event history and settlement. Press F9. Repeat with `shortage` and `items chest:9:29 bread 12` before advancing. Capture a named branch using `capture baseline` and restore with `restore baseline`.
-* **Trace a bottleneck.** Start industrial. Click a workshop tile in the developer panel, inspect input and output through M → Works, or use Inspect → Goals. Run `events decision` or `events Ada` to narrow recent evaluations. The event view retains 256 entries. Clear the filter with `events`.
+* **Trace a bottleneck.** Start industrial. Click a workshop tile in the developer panel, inspect input and output through Management → Work → Sites, or use Inspect → AI. Run `events decision` or `events Ada` to narrow recent evaluations. The event view retains 256 entries. Clear the filter with `events`.
 
 | Control | Effect |
 |---|---|
@@ -81,6 +81,7 @@ dotnet run -c Release --project Tests -- --profile=standard
 DOTNET_TieredCompilation=0 dotnet run -c Release --project Tests -- --profile=extended
 dotnet run -c Release --project Tests -- --headless --test=stock --seed=231 --history=128
 "$GODOT" --headless --script res://DevSmoke.gd -- --dev
+"$GODOT" --headless --script res://ManagementSmoke.gd -- --dev
 ```
 
 Fast runs the earlier core checks and short cases, standard adds statistical checks and longer cases. Extended adds seeds 42 and 231, seven days mixed, thirty natural, ninety starter, a day with 100 workers and benchmarks. Legacy checks keep their original fixtures. Test IDs in Tests/Cases.cs select their own starting scenario. Standalone `--test` uses the full duration unless overridden. Stopping too early fails the case.
@@ -93,7 +94,7 @@ Fast runs the earlier core checks and short cases, standard adds statistical che
 
 Default gameplay, mouse and developer actions live in Godot's Project Settings → Input Map. `Controls.cs` contains action identifiers, the continuous movement vector, and live binding labels. Main's action dispatch uses `InputEvent.IsActionPressed` (non-repeating), while movement and modifiers use Input action state. Developer console text is handled as text, not gameplay commands.
 
-For a future keybinding UI, replace events via `InputMap.ActionEraseEvents(action)` followed by `InputMap.ActionAddEvent(action, event)`; save and restore those user overrides separately from the world snapshot. `InputMapSmoke.gd` remaps interaction, cancellation, movement, pointer, modifier and planning at runtime, verifies old bindings stop working and that the prompt updates, then checks the developer console in a separate run:
+For a future keybinding UI, replace events via `InputMap.ActionEraseEvents(action)` followed by `InputMap.ActionAddEvent(action, event)`; save and restore those user overrides separately from the world snapshot. `InputMapSmoke.gd` remaps interaction, cancellation, movement, pointer, modifier, planning and management cycling at runtime, verifies old bindings stop working and that the prompt updates, then checks the developer console in a separate run:
 
 ```bash
 "$GODOT" --headless --path . --script InputMapSmoke.gd -- --fixture

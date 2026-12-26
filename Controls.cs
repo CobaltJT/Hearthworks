@@ -11,7 +11,7 @@ internal static class Controls
     internal static readonly StringName Interact = new("interact"), Inspect = new("inspect_actions"),
         MarkHarvest = new("mark_harvest"), Craft = new("open_craft"), Plan = new("open_plan"), Rotate = new("rotate_plan"),
         Town = new("open_town"), Rooms = new("toggle_rooms"), People = new("open_people"), Society = new("open_society"),
-        Land = new("open_land"), World = new("open_world"), Visitors = new("open_visitors"), Cancel = new("cancel"),
+        ManagementNext = new("cycle_management"), Land = new("open_land"), World = new("open_world"), Visitors = new("open_visitors"), Cancel = new("cancel"),
         Pause = new("toggle_pause"), Speed = new("cycle_speed"), Save = new("save_game"), Load = new("load_game"),
         DevPanel = new("dev_panel"), DevConsole = new("dev_console"), DevBackspace = new("dev_backspace"),
         Primary = new("pointer_primary"), Secondary = new("pointer_secondary");
