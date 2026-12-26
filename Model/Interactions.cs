@@ -39,8 +39,17 @@ public partial class World
             if (Closed.Contains(c)) yield return new("Open", 0, () => true, () => DoorState(c, false));
             else yield return new("Close", 0, Clear, () => DoorState(c, true));
         }
-        if (id == "bed") yield return new("Sleep", Data.SleepSeconds,
-            () => a is not Worker w || w.Bed == c, () => { a.Fatigue = 0; return true; });
+        if (id == "bed")
+        {
+            int? night = (a as Worker)?.ScheduledNight;
+            yield return new("Sleep", night != null ? Math.Max(Data.SleepSeconds, Data.Rules.DaySeconds * .15f) : Data.SleepSeconds,
+                () => a is not Worker w || w.Bed == c, () =>
+                {
+                    a.Fatigue = 0;
+                    if (a is Worker sleeper && night is int key) { sleeper.Mind.LastNight = key; sleeper.ScheduledNight = null; Log?.Add(Elapsed, "routineSleep", sleeper); }
+                    return true;
+                });
+        }
         if (id is "chair" or "seat") yield return new("Sit", 2, () => true, () => { a.Stats.LastRest = Elapsed; a.Fatigue = Math.Max(0, a.Fatigue - 5); return true; });
         if (id != null && Data.Resources.TryGetValue(id, out var resource))
             yield return new("Gather", resource.Seconds / GatherSpeed(a, resource.Item),
@@ -70,7 +79,7 @@ public partial class World
     public bool Begin(Actor a, Cell c, string name)
     {
         c = name.StartsWith("Build ") ? PlanAnchorAt(c) : AnchorAt(c);
-        if (!IsPresent(a) || a is Worker { Intent: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || SiteLocked(c) || CraftFor(a) != null) return false;
+        if (!IsPresent(a) || a is Worker { Intent: not null } || a is Worker { Leisure: not null } || a is Worker { Step: not Step.Idle } || Uses.ContainsKey(a) || SiteLocked(c) || CraftFor(a) != null) return false;
         var op = Actions(a, c).FirstOrDefault(x => x.Name == name);
         if (op == null || !CanUse(a, c, op)) return false;
         Uses[a] = new(c, op);
@@ -82,7 +91,7 @@ public partial class World
     bool BeginPortableMeal(Actor a, Inventory inventory, string id)
     {
         if (!Foods.Contains(id) || inventory[id] < 1 || Uses.ContainsKey(a) ||
-            CraftFor(a) != null || a is Worker { Intent: not null } ||
+            CraftFor(a) != null || a is Worker { Intent: not null } || a is Worker { Leisure: not null } ||
             a is Worker { Step: not Step.Idle }) return false;
         var site = Cell.At(a.Position);
         var action = new Interaction("Eat " + id, MealSeconds, () => inventory[id] > 0,

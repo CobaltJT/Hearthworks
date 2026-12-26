@@ -163,9 +163,9 @@ public partial class Main : Node2D
         }
         foreach (var actor in world.Visitors.Concat(world.Residents))
         {
-            var site = actor.VisitSeat ?? Cell.At(actor.Position);
+            var site = RestSite(actor) ?? Cell.At(actor.Position);
             if (player.Near(Cell.At(actor.Position)))
-                Consider(site, actor, actor.VisitSeat is Cell seat ? seat.Center : actor.Position);
+                Consider(site, actor, RestSite(actor) is Cell seat ? seat.Center : actor.Position);
         }
         // The current interaction radius is 2.6 tiles; only scan its vicinity.
         for (int y = origin.Y - 3; y <= origin.Y + 3; y++)
@@ -217,7 +217,7 @@ public partial class Main : Node2D
         {
             var guest = world.Visitors.FirstOrDefault(w => (w.VisitSeat ?? Cell.At(w.Position)) == c);
             if (guest != null) { InteractPerson(guest); return; }
-            var resident = world.Residents.FirstOrDefault(w => Cell.At(w.Position) == c && LocalActor.Near(c));
+            var resident = world.Residents.FirstOrDefault(w => (RestSite(w) ?? Cell.At(w.Position)) == c && LocalActor.Near(Cell.At(w.Position)));
             if (resident != null) { InteractPerson(resident); return; }
         }
         c = world.ResolveSite(c);

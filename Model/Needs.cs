@@ -26,7 +26,8 @@ public partial class World
         w.Fatigue = Math.Min(100, w.Fatigue + dt * 81f / Data.Rules.DaySeconds / (1 + .08f * (w.Stats.Endurance - 1)));
         AdjustComfort(w, dt);
         w.CheckNeeds -= dt;
-        if (w.Intent != null) return true;
+        if (w.ScheduledNight != null && w.Personal == null && !Uses.ContainsKey(w)) w.ScheduledNight = null;
+        if (w.Intent != null || w.Leisure != null) return true;
         if (Uses.ContainsKey(w)) return true;
         if (w.Personal is Cell goal)
         {
@@ -35,7 +36,7 @@ public partial class World
                 if (!Arrived(w, goal, dt)) return true;
                 if (Begin(w, goal, w.Activity)) { w.Personal = null; return true; }
             }
-            w.Personal = null;
+            w.Personal = null; w.ScheduledNight = null;
             w.Waypoint = null;
             w.CheckNeeds = 1;
             w.Failure = "Need target unavailable";
@@ -47,6 +48,7 @@ public partial class World
     bool Seek(Worker w, bool urgent)
     {
         if (w.CheckNeeds > 0) return false;
+        w.ScheduledNight = null;
         var here = Cell.At(w.Position);
         bool Available(Cell c) => (!Locked.Contains(c) || (w.Step != Step.Idle && (w.Store == c || w.Target == c))) &&
             Route(here, c) != null;
@@ -71,6 +73,7 @@ public partial class World
         if (w.Personal == null && w.Fatigue >= (urgent ? 85 : 55) && w.Bed is Cell bed && Available(bed))
         {
             w.Personal = bed; w.Activity = "Sleep";
+            if (w.Hunger < Worker.UrgentHunger) w.ScheduledNight = NightDue(w);
         }
         if (!urgent && w.Personal == null && Independent)
         {
@@ -88,10 +91,10 @@ public partial class World
                     if (Allowed(w, c, id) && Available(c)) { w.Personal = c; w.Activity = "Use " + id; break; }
                 if (w.Personal != null) break;
             }
-            if (Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
+            if (!Independent && Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
                 foreach (var c in Green.Keys.SelectMany(tile => tile.Neighbors()))
                     if (At(c) is "seat" or "chair" && Access(w, c) && Available(c)) { w.Personal = c; w.Activity = "Sit"; break; }
-            if (Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
+            if (!Independent && Policy.Facilities && w.Personal == null && Elapsed - w.Stats.LastRest > 60)
                 foreach (var room in Rooms.Where(r => r.Roles.Contains("Common room") || r.Roles.Contains("Dining room")))
                     foreach (var (site, id) in room.Contents)
                         if (id is "chair" or "seat" && Available(site)) { w.Personal = site; w.Activity = "Sit"; break; }

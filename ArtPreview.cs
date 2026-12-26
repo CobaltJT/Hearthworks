@@ -381,7 +381,7 @@ public partial class Main
 
     void PreviewPerson(V p, Actor actor, int role)
     {
-        bool seated = actor is Worker { VisitSeat: not null };
+        bool seated = actor is Worker { VisitSeat: not null } or Worker { LeisureSeat: not null };
         if (seated) p += new V(0, 5);
         string coat = role switch { 0 => "527c73", 1 => "865b86", _ => "c08b4d" };
         string trim = role switch { 0 => "9bb7a0", 1 => "d8aecf", _ => "efd191" };

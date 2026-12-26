@@ -9,7 +9,6 @@ public partial class World
 {
     void Opportunities(Worker w, List<Option> choices)
     {
-        Friendship(w, choices);
         var tool = Data.Society.Careers[w.Mind.Profession].Tool;
         if (tool == null || !Data.Gear.TryGetValue(tool, out var gear) || w.Stats.Equipped.ContainsKey(gear.Slot) || w.Effects.Free == 0) return;
         foreach (var (site, chest) in Chests)

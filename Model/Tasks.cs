@@ -98,9 +98,10 @@ public partial class World
     void Fail(Worker w, string reason)
     {
         Log?.Add(Elapsed, "failure", w, reason);
+        if (w.Leisure != null) { FinishLeisure(w, false, reason); return; }
         if (w.Intent != null) { EndIntent(w, reason); return; }
         if (w.Step != Step.Idle) Release(w);
-        else { w.Personal = null; w.Waypoint = null; w.CheckNeeds = 1; }
+        else { w.Personal = null; w.ScheduledNight = null; w.Waypoint = null; w.CheckNeeds = 1; }
         w.Failure = reason; w.Retry = .5f;
     }
 
@@ -149,6 +150,19 @@ public partial class World
         foreach (var w in Residents)
         {
             Initialize(w, ordinal++);
+            if (w.Leisure != null && (w.Urgent || !Independent)) FinishLeisure(w, false, "Urgent need or managed mode");
+            if (w.ScheduledNight != null && w.Hunger >= Worker.UrgentHunger)
+            {
+                if (Uses.TryGetValue(w, out var sleeping) && sleeping.Action.Name == "Sleep") Cancel(w);
+                if (w.Activity == "Sleep") w.Personal = null;
+                w.ScheduledNight = null; ResetTravel(w);
+            }
+            if (w.Leisure != null)
+            {
+                PersonalTime(w, dt);
+                if (w.Leisure != null) RunLeisure(w, dt);
+                continue;
+            }
             if (w.Intent != null && (!Independent || w.Urgent && w.Intent.Choice.Outcome != "Eat" || w.Intent.Choice.Partner != null && !Policy.Facilities)) EndIntent(w, "Interrupted");
             if (w.Intent != null)
             {
@@ -157,6 +171,7 @@ public partial class World
                 continue;
             }
             if (PersonalTime(w, dt)) continue;
+            if (TryRoutine(w)) continue;
             if (w.Step == Step.Idle)
             {
                 if (Log != null) Log.IdleSeconds += dt;

@@ -18,6 +18,7 @@ public class Mind
     public string Goal = "Find work", Why = "Available", LastFailure = "", Profession = "Laborer";
     public float Next, Committed, ProfessionalUntil, NextSocial, NextProject, NextMove, FailedUntil;
     public bool Stay;
+    public int LastNight = int.MinValue, LastBreak = -1;
     public Cell? Workplace, BlockedSite, AssignedBedroom;
     public float SkipUntil;
     public Dictionary<string, float> Scores = new();
@@ -40,7 +41,7 @@ public partial class Worker
     public Intent? Intent;
     public Mind Mind => Stats.Mind;
     public Inventory Effects = new(12);
-    public string PlanText => Personal != null ? Activity : Intent is Intent plan ? plan.Phase + " " + plan.Choice.Item :
+    public string PlanText => Leisure != null ? Leisure.Label : Personal != null ? Activity : Intent is Intent plan ? plan.Phase + " " + plan.Choice.Item :
         Job is Job job ? Step + " " + job.Item : Step.ToString();
 }
 public partial class World

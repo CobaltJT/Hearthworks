@@ -42,6 +42,7 @@ public partial class World
         // A sleeping resident must not complete a stale sleep in a different
         // room; other work and personal intentions need not be interrupted.
         if (Uses.TryGetValue(w, out var use) && use.Action.Name == "Sleep") Cancel(w);
+        w.ScheduledNight = null;
         if (w.Personal != null && w.Activity == "Sleep")
         {
             w.Personal = null; w.Waypoint = null; w.Trail?.Clear(); w.Destination = null;

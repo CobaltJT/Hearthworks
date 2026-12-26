@@ -52,6 +52,11 @@ Press **H** for Society. **M** returns to the settlement pages. You can also swi
 
 Old saves keep the settlement treasury and physical goods, but private ownership, access grants, markets and paid posts are retired.
 
+### Daily life and leisure
+
+Residents in Mixed or Autonomous mode try to sleep in their assigned bed at night (about 45 simulation seconds per five-minute day). They take flexible midday and early-evening breaks, normally after finishing the current job and delivering its cargo. Ambition staggers the start and duration (11–15 seconds). Hunger and exhaustion can interrupt a break. Sociable residents seek conversation, quieter residents prefer a chair, and anyone can take a walk; gardens are especially appealing destinations. Conversation takes time and improves both participants' bonds only on completion. Chairs are reserved during use. The map shows Talk, Rest, Walk and Zzz badges; H → Goals displays the resident's routine. Managed mode keeps the previous needs-driven work behavior. Completed breaks and nightly sleep are saved; interrupted activities are reconsidered on loading.
+
+
 ## Stage 3 quick start
 
 The default game starts on seed 231. Use N to adjust the seed and confirm a replacement world, or launch with `"$GODOT" -- --seed=92`. Pass `-- --fixture` for the original testing meadow. Starting a new world discards unsaved play. F5 writes one slot and F9 restores it, including after a restart.

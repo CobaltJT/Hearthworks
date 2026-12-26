@@ -19,6 +19,7 @@ BuildChecks.Run(data);
 FootprintChecks.Run(data);
 ActorChecks.Run(data);
 HousingChecks.Run(data);
+RoutineChecks.Run(data);
 Recipe RecipeFor(string id) => data.Recipes.First(r => r.Product == id);
 var a = new Inventory(10);
 var b = new Inventory(3);
@@ -259,7 +260,7 @@ town.SetLimit(town.Founder, chest, "bed", 0);
 town.Policies[second].Priority = 3;
 Check(town.Configure(town.Founder, bench, RecipeFor("bed"), 2, false, true), "chain order");
 Check(town.Schedule().Single().Key == saw, "upstream woodshop");
-Sim(town, 55);
+for (int i = 0; i < 100 && town.Chests[second]["bed"] < 2; i++) Sim(town, 1);
 Check(town.Chests[second]["bed"] == 2 && town.Stock("wood") == 4 && town.Stock("woodchip") == 3 && town.Stock("plank") == 2,
     $"chain balance: beds {town.Stock("bed")} wood {town.Stock("wood")} chips {town.Stock("woodchip")} plank {town.Stock("plank")}");
 Check(!town.Orders.Any(), "fixed order finished");
@@ -267,7 +268,7 @@ Console.WriteLine("PASS specialized hauling, multiple outputs, upstream producti
 
 Check(town.Plan(town.Founder, blue, "bed") && town.Open(blue), "ghost");
 maker.Priorities[3] = 3;
-Sim(town, 12);
+for (int i = 0; i < 45 && town.At(blue) == null; i++) Sim(town, 1);
 Check(town.At(blue) == "bed" && town.Stock("bed") == 1 && !town.Open(blue), "built");
 Cell manual = new(21, 18);
 town.Founder.Bag.Add("plank", 2);
@@ -284,8 +285,8 @@ var sleepy = rest.Residents.First();
 sleepy.Fatigue = 99;
 sleepy.Hunger = 99;
 int foodBefore = rest.Food;
-Sim(rest, 25);
-Check(rest.Food < foodBefore && sleepy.Fatigue < 15 && sleepy.Hunger < 50, "eat and sleep");
+for (int i = 0; i < 80 && (sleepy.Fatigue >= 15 || sleepy.Hunger >= 50); i++) Sim(rest, 1);
+Check(rest.Food < foodBefore && sleepy.Fatigue < 15 && sleepy.Hunger < 50, $"eat and sleep: t={rest.Elapsed:F1} hour={rest.Hour:F1} fatigue={sleepy.Fatigue:F1} hunger={sleepy.Hunger:F1} activity={sleepy.Activity} plan={sleepy.PlanText} use={(rest.Uses.TryGetValue(sleepy, out var sleepingUse) ? sleepingUse.Action.Name : "none")}");
 Check(sleepy.Id == w.Residents[0].Id && sleepy.Bed == bed && rest.Rooms.Single().Bedroom, "identity and rooms");
 Console.WriteLine("PASS need selection, bed assignment and stable identity");
 
@@ -414,7 +415,7 @@ map.Residents.Add(new(door.Center));
 Sim(map, 8);
 Check(map.At(twig) == "tree", "preservation");
 map.Groves[0] = map.Groves[0] with { Preserve = 0 };
-Sim(map, 14);
+for (int i = 0; i < 50 && map.Stock("wood") < 8; i++) Sim(map, 1);
 Check(map.Stock("wood") == 8 && map.Residents[0].Stats.Skills[(int)Role.Gather] > 0, "zone yield and practice");
 Console.WriteLine("PASS seed, terrain, finite deposits, regeneration and harvesting rules");
 
@@ -433,7 +434,7 @@ farm.Transfer(farm.Founder, chest, "grain", true, 1);
 farm.Residents.Add(new(door.Center));
 var baker = farm.Residents.Single();
 farm.Configure(farm.Founder, stove, RecipeFor("bread"), 2, true, true, true);
-Sim(farm, 90);
+for (int i = 0; i < 145 && (farm.Stock("bread") < 3 || farm.Fields[field].Sown == null); i++) Sim(farm, 1);
 Check(farm.Stock("bread") >= 3 && farm.Fields[field].Sown != null && baker.Stats.Skills[4] > 0,
     $"food loop {farm.Stock("bread")} {farm.Stock("wheat")} {baker.Step} {farm.Orders[stove].Status}");
 Check(farm.Goal(farm.Orders[stove]) == 4, "per capita");
@@ -501,7 +502,8 @@ Put(lounge, new(23, 18), "lamp"); Put(lounge, new(23, 17), "chair");
 var improved = lounge.Evaluate(lounge.Rooms.Single());
 Check(improved.Value > modest.Value && lounge.InRoom(bed, "Common room"), "quality improves");
 lounge.Residents.Add(new(door.Center) { Bed = bed });
-Sim(lounge, 68);
+lounge.Residents[0].Mind.Sociability = 1; lounge.Residents[0].Mind.Ambition = 3;
+Sim(lounge, 85);
 Check(lounge.Residents.Single().Stats.LastRest > 0, "resident uses common room");
 Console.WriteLine("PASS quality breakdown and shared recreation");
 

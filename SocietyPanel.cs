@@ -46,7 +46,7 @@ public partial class Main
                 Note(484, $"Social {mind.Sociability}   Ambition {mind.Ambition}");
                 Note(510, mind.Workplace is Cell job && world.Openings.TryGetValue(job, out var post) ?
                     $"Town post {XY(job)}   ·   {post.Career}" : "Independent");
-                Note(536, $"Commitment {Math.Max(0, mind.Committed - world.Elapsed):0}s");
+                Note(536, "Routine   " + world.RoutineLabel(w));
                 int y = 573;
                 foreach (var (goal, value) in mind.Scores.Take(5)) { Note(y, $"{goal}  {value:0.0}"); y += 24; }
                 Note(727, "Effects   " + Stacks(w.Effects));

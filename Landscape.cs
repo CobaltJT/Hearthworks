@@ -20,8 +20,11 @@ public partial class Main
         if (progress > 0)
             DrawArc(p, 22, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * progress, 48, Ink("ffda66"), 4, true);
     }
+    Cell? RestSite(Actor actor) =>
+        actor is Worker w ? w.VisitSeat ?? w.LeisureSeat ??
+            (world.Uses.TryGetValue(w, out var use) && use.Action.Name is "Sleep" or "Sit" ? use.Site : (Cell?)null) : null;
     V ActorScreen(Actor actor) =>
-        actor is Worker { VisitSeat: Cell seat } ? Pos(seat) + new V(0, 3) : Origin + Screen(actor.Position);
+        RestSite(actor) is Cell seat ? Pos(seat) + new V(0, 3) : Origin + Screen(actor.Position);
     Rect2 FootprintBounds(Cell anchor, Cell size) =>
         new(Pos(anchor) - new V(Tile / 2, Tile / 2), new V(Tile * size.X, Tile * size.Y));
     Rect2 ActionBounds(Cell site)
@@ -184,9 +187,9 @@ public partial class Main
             foreach (var a in world.Residents)
             {
                 var p = Origin + Screen(a.Position);
-                Cell? goal = a.Personal ?? (a.Step == Step.Idle ? null : a.Step == Step.Deliver ? a.Store : a.Target);
+                Cell? goal = a.Leisure?.Target ?? a.Personal ?? (a.Step == Step.Idle ? null : a.Step == Step.Deliver ? a.Store : a.Target);
                 if (goal is Cell g) DrawLine(p, Pos(g), Ink("ffdfa6"), 2);
-                TextAt(p.X - 18, p.Y - 27, world.Uses.TryGetValue(a, out var use) ? use.Action.Name : a.Personal != null ? a.Activity : a.Step.ToString(), 13, "122c32");
+                TextAt(p.X - 18, p.Y - 27, world.Uses.TryGetValue(a, out var use) ? use.Action.Name : a.PlanText, 13, "122c32");
             }
         }
         if (debug)
@@ -213,11 +216,21 @@ public partial class Main
         }
         else
         {
-            foreach (var a in world.Residents) Person(Origin + Screen(a.Position), "63d6cc");
+            foreach (var a in world.Residents) Person(ActorScreen(a), "63d6cc");
             foreach (var guest in world.Visitors) { var spot = ActorScreen(guest); Person(spot, "cf92ee"); TextAt(spot.X - 12, spot.Y - 26, "Visitor", 14, "ffffff"); }
             Person(new(464, 400), "ffb649");
         }
         if (world.Hour < 6 || world.Hour > 19) Box(0, 0, 928, 800, "13214955");
+        foreach (var a in world.Residents)
+        {
+            string? label = world.Uses.TryGetValue(a, out var action) && action.Action.Name == "Sleep" ? "Zzz" :
+                a.Leisure is Leisure leisure ? leisure.Kind switch { LeisureKind.Conversation => "Talk", LeisureKind.Sit => "Rest", _ => "Walk" } : null;
+            if (label == null) continue;
+            var at = ActorScreen(a) + new V(0, -36);
+            if (at.X < 20 || at.X > 905 || at.Y < 15 || at.Y > 770) continue;
+            Box(at.X - 19, at.Y - 12, 38, 17, "263c39e8");
+            TextAt(at.X - 14, at.Y + 1, label, 13, "e0ebc8");
+        }
         if (WorkProgress() is float progress) WorkRing(Origin + Screen(LocalActor.Position), progress);
         if (debug || tab == "Manage" && section is "Land" or "Groves" or "Gardens")
         {

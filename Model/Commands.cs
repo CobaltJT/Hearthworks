@@ -13,7 +13,7 @@ public partial class World
     };
     void Interrupt(Worker w)
     {
-        Cancel(w);
+        Cancel(w); FinishLeisure(w, false, "Interrupted"); w.ScheduledNight = null;
         if (w.Step != Step.Idle) { Log?.Add(Elapsed, "cancelled", w, w.Step.ToString()); Release(w); }
         EndIntent(w); w.Personal = null; w.Waypoint = null; w.Trail?.Clear();
         w.Retry = w.Mind.Next = w.Mind.Committed = w.Mind.ProfessionalUntil = 0;
@@ -23,7 +23,7 @@ public partial class World
         foreach (var actor in crafts.Where(p => p.Value.Station == site).Select(p => p.Key).ToArray()) CancelCraft(actor);
         foreach (var a in Uses.Where(p => p.Value.Site == site).Select(p => p.Key).ToArray()) Cancel(a);
         foreach (var w in Residents)
-            if (w.Job != null && (w.Store == site || w.Target == site) || w.Intent?.Choice.Site == site) Interrupt(w);
+            if (w.Job != null && (w.Store == site || w.Target == site) || w.Intent?.Choice.Site == site || w.Leisure is { Kind: LeisureKind.Sit } rest && rest.Target == site) Interrupt(w);
     }
     internal string Command(string command)
     {
@@ -107,6 +107,8 @@ public partial class World
                         case "strength": s.Strength = N(3, 1, Data.Rules.AttributeMax); break;
                         case "dexterity": s.Dexterity = N(3, 1, Data.Rules.AttributeMax); break;
                         case "endurance": s.Endurance = N(3, 1, Data.Rules.AttributeMax); break;
+                        case "sociability": s.Mind.Sociability = N(3, 1, 5); break;
+                        case "ambition": s.Mind.Ambition = N(3, 1, 5); break;
                         case "interest": Need(Data.Society.Careers.ContainsKey(A(3)), "Bad career"); s.Interest = A(3); break;
                         default: throw new ArgumentException("Unknown stat");
                     }

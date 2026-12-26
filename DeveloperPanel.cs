@@ -11,6 +11,8 @@ public partial class Main
     Experiment? lab;
     public int LabMealsEaten() => lab == null ? 0 : world.Eaten;
     public int LabTreasury() => lab == null ? 0 : world.AvailableFunds;
+    public string LabRoutine(int n) => lab == null || n < 0 || n >= world.Residents.Count ? "" : world.RoutineLabel(world.Residents[n]);
+    public int LabLastBreak(int n) => lab == null || n < 0 || n >= world.Residents.Count ? -1 : world.Residents[n].Mind.LastBreak;
     public int LabGuestCount() => lab == null ? 0 : world.Visitors.Count;
     public string LabStatus() => lab == null ? "off" : $"{lab.Setup.Scenario}:{lab.Ticks}:{world.Rooms.Count}:{world.Residents.Count}";
     bool panel, typing, preview;

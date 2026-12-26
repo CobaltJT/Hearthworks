@@ -58,7 +58,7 @@ public partial class World
     }
     void Depart(Worker w, bool developer = false)
     {
-        Cancel(w);
+        Cancel(w); FinishLeisure(w, false, "Departed"); w.ScheduledNight = null;
         if (w.Step != Step.Idle) Release(w);
         if (w.Intent != null) EndIntent(w);
         Log?.Add(Elapsed, developer ? "devRemove" : Residents.Contains(w) ? "departure" : "expired", w, w.Stats.Faction);

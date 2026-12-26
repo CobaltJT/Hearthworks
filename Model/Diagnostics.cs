@@ -72,6 +72,12 @@ public partial class World
                 Require(Residents.Contains(w) && w.Step != Step.Idle && SiteTiles(w.Target).Concat(SiteTiles(w.Store)).Distinct().All(claims.Add), "duplicate job claim");
                 if (w.Step == Step.Deliver) Require(w.Bag[w.Job.Item] >= w.Job.Count, "missing cargo");
             }
+            if (w.Leisure is Leisure leisure)
+            {
+                Require(Residents.Contains(w) && w.Job == null && w.Intent == null && w.Personal == null && !Uses.ContainsKey(w), "conflicting leisure task");
+                Require(leisure.Leader.Leisure == leisure && (leisure.Partner == null || leisure.Partner.Leisure == leisure), "orphan leisure participants");
+                if (leisure.Leader == w && leisure.Kind == LeisureKind.Sit) Require(Claim(leisure.Target), "duplicate leisure seat claim");
+            }
             if (w.Intent?.Choice is { Partner: null, Site: Cell site }) Require(Claim(site), "duplicate counter claim");
         }
         foreach (var (a, use) in Uses) Require(actors.Contains(a) && (!use.Action.Exclusive || Claim(use.Site)), "obsolete interaction");

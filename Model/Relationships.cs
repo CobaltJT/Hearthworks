@@ -34,22 +34,4 @@ public partial class World
         return true;
     }
 
-    void Friendship(Worker w, List<Option> options)
-    {
-        using var sample = Metrics.Social.Measure();
-        if (!Policy.Facilities || w.Urgent || Elapsed < w.Mind.NextSocial || Residents.Count < 2) return;
-        // A rotating window keeps large communities from comparing all pairs.
-        int offset = (int)(Elapsed / Data.Society.Interval) % Residents.Count;
-        for (int i = 0; i < Math.Min(8, Residents.Count); i++)
-        {
-            var other = Residents[(i + offset) % Residents.Count];
-            if (w == other || other.Step != Step.Idle || other.Personal != null || other.Intent != null ||
-                other.Urgent || Uses.ContainsKey(other) || Elapsed < other.Mind.NextSocial) continue;
-            var bond = w.Stats.Bonds.GetValueOrDefault(other.Id);
-            float distance = Vector2.Distance(w.Position, other.Position);
-            if (distance > 12) continue;
-            float score = 22 + w.Mind.Sociability * 5 + Math.Min(8, (bond?.Affinity ?? 0) * .25f) - distance;
-            options.Add(new("Friendship", score, "Company of " + other.Stats.Name, Cell.At(other.Position), "Conversation", other.Id));
-        }
-    }
 }
